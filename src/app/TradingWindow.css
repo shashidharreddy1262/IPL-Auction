@@ -1,0 +1,69 @@
+.trading-window {
+  width: 100%;
+  max-width: 1080px;
+  height: auto;
+  margin: 0 auto 22px;
+}
+.trading-window h2, .trade-actions, .trading-window li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.trading-window h2 svg { width: 20px; height: 20px; color: var(--accent-strong); }
+.trade-content { padding: 14px 18px; font-size: .9rem; }
+.trade-content p { color: #c4cde7; margin: 0 0 10px; }
+.trade-content form {
+  display: grid;
+  align-items: end;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 12px;
+  margin: 18px 0;
+}
+.trade-content label, .trade-content small {
+  display: block;
+  font-size: .8rem;
+  color: #b6c8ec;
+  font-weight: 600;
+}
+.trade-content button, .trade-content select {
+  font: inherit;
+  color: var(--text-main);
+  min-height: 40px;
+  cursor: pointer;
+  padding: 8px 12px;
+  border: 1px solid #53688e;
+  background: #0d1936;
+  border-radius: 9px;
+}
+.trade-content select { width: 100%; margin-top: 5px; }
+.trade-content button.trade-primary { background: #ffbf69; color: #14213a; font-weight: 700; }
+.trade-content button:hover:not(:disabled) { border-color: white; }
+.trade-content :disabled { cursor: default; opacity: .55; }
+.trade-content h3 { margin: 20px 0 8px; font-size: .95rem; }
+.trade-content ul { list-style: none; margin: 0; padding: 0; }
+.trade-content li {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-top: 1px solid var(--border-subtle);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.trade-content span { color: var(--accent-strong); font-size: .8rem; }
+@media (max-width: 760px) {
+  .trade-content form { grid-template-columns: 1fr; }
+  .trade-content { padding: 12px; }
+}
+
+.trading-window.panel-card { min-height: 0; }
+.trading-window .panel-header { flex-wrap: wrap; gap: 4px; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .app-root:has(.trading-window) .app-header-logos-row {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 12px;
+  }
+  .app-root:has(.trading-window) .app-header-brand { order: -1; width: 100%; }
+  .app-root:has(.trading-window) .room-created { flex-wrap: wrap; justify-content: center; }
+  .trading-window form { grid-template-columns: minmax(0, 1fr); }
+}

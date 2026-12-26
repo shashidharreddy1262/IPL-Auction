@@ -11,6 +11,7 @@ export interface Player {
   status: PlayerStatus;
   soldPriceCr?: number;
   soldToTeamId?: string;
+  setContains?: string;
   setId: string; // which auction set this player belongs to (from set_number / set_contains in DB)
   franchise?: string; // current IPL team shortName e.g. RCB, MI (from DB franchise)
   capped?: boolean; // capped or uncapped (from DB capped)
@@ -41,6 +42,7 @@ export interface Team {
   primaryColor: string;
   secondaryColor: string;
   maxPlayers: number; // usually 25
+  purseRemaining?: number;
   budgetCr: number; // total purse, e.g. 120
 }
 

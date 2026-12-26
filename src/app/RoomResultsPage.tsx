@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import './RoomResultsPage.css';
 import { formatPriceCr } from '../utils/auction';
 import { buildApiUrl } from '../config/api';
@@ -16,16 +16,22 @@ interface TeamResultDto {
   id: number | string;
   name: string;
   purseRemainingCr: number;
+  amountSpentCr: number;
   players: PlayerResultDto[];
+  playersBidFor: number;
+  playersBought: number;
+  playersMissed: number;
+  missedPlayers: { id: string; name: string; highestBidCr: number }[];
 }
 
 interface RoomResultsDto {
   roomId: string;
+  auctionStatus: string;
   teams: TeamResultDto[];
 }
 
 const RoomResultsPage = () => {
-  const { roomId } = useParams<{ roomId: string }>();
+  const roomId = useParams<{ roomId: string }>().roomId?.toLowerCase();
   const [data, setData] = useState<RoomResultsDto | null>(null);
   const [selectedTeamId, setSelectedTeamId] = useState<string | number | null>(null);
   const [loading, setLoading] = useState(false);
@@ -47,7 +53,7 @@ const RoomResultsPage = () => {
         if (json.teams && json.teams.length > 0) {
           setSelectedTeamId(json.teams[0].id);
         }
-      } catch (e) {
+      } catch {
         setError('Error loading results');
       } finally {
         setLoading(false);
@@ -61,11 +67,6 @@ const RoomResultsPage = () => {
     [data, selectedTeamId]
   );
 
-  const amountSpent = useMemo(() => {
-    if (!selectedTeam) return 0;
-    return selectedTeam.players.reduce((sum, p) => sum + (p.soldPriceCr ?? 0), 0);
-  }, [selectedTeam]);
-
   if (!roomId) {
     return null;
   }
@@ -75,8 +76,11 @@ const RoomResultsPage = () => {
       <header className="app-header">
         <div className="app-header-inner">
           <p className="app-subtitle">
-            Room <strong>{roomId}</strong> · Past auction results
+            Room <strong>{roomId}</strong> · Auction results
           </p>
+          {data?.auctionStatus === 'ENDED' && (
+            <Link className="room-btn room-btn--primary" to={`/room/${roomId}`}>Rejoin for weekly picks and trades</Link>
+          )}
         </div>
       </header>
 
@@ -112,15 +116,34 @@ const RoomResultsPage = () => {
                   </div>
                   <div className="results-summary-item">
                     <span className="label">Amount spent</span>
-                    <span className="value">{formatPriceCr(amountSpent)}</span>
+                    <span className="value">{formatPriceCr(selectedTeam.amountSpentCr)}</span>
                   </div>
                   <div className="results-summary-item">
-                    <span className="label">Players bought</span>
+                    <span className="label">Squad size</span>
                     <span className="value">{selectedTeam.players.length}</span>
                   </div>
                 </div>
 
+                {data.auctionStatus === 'ENDED' && selectedTeam.missedPlayers && (
+                  <section className="bid-summary">
+                    <h2>{selectedTeam.name} · Auction bids</h2>
+                    <div className="bid-stats">
+                      <span>Players bid for <b>{selectedTeam.playersBidFor}</b></span>
+                      <span>Bought <b>{selectedTeam.playersBought}</b></span>
+                      <span>Missed <b>{selectedTeam.playersMissed}</b></span>
+                    </div>
+                    {selectedTeam.playersMissed > 0 ? (
+                      <>
+                        <div className="bid-line"><strong>Missed players</strong><strong>Team’s highest bid</strong></div>
+                        {selectedTeam.missedPlayers.map(p => (
+                          <div className="bid-line" key={p.id}><span>{p.name}</span><b>{formatPriceCr(p.highestBidCr)}</b></div>
+                        ))}
+                      </>
+                    ) : <small>No missed bids recorded.</small>}
+                  </section>
+                )}
                 <div className="results-players">
+                  <h2>Current squad</h2>
                   <div className="results-players-header">
                     <span className="col-name">Player</span>
                     <span className="col-role">Role</span>
@@ -128,7 +151,7 @@ const RoomResultsPage = () => {
                     <span className="col-final">Final Bid</span>
                   </div>
                   {selectedTeam.players.length === 0 ? (
-                    <div className="results-players-empty">No players bought for this team.</div>
+                    <div className="results-players-empty">No players on this team.</div>
                   ) : (
                     selectedTeam.players.map((p) => (
                       <div key={p.id} className="results-player-row">

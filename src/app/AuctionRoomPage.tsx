@@ -1,164 +1,76 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useCallback, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import AuctionDashboard from './AuctionDashboard';
-import { buildApiUrl } from '../config/api';
+import { lastName, savedCode, type RoomRole } from './roomAccess';
 
-const MAX_PARTICIPANTS_PER_ROOM = 10;
+function RoomEntry({ room, role, initialName }: { room: string; role: RoomRole; initialName: string }) {
+  const auctioneer = role === 'AUCTIONEER';
+  const [name, setName] = useState(initialName || lastName(room, role));
+  const [code, setCode] = useState('');
+  const [error, setError] = useState('');
+  const [joining, setJoining] = useState(Boolean(initialName && (!auctioneer || savedCode(room, role, initialName))));
+  const access = code.trim() || savedCode(room, role, name);
 
-const AuctionRoomPage = () => {
-  const { roomId } = useParams<{ roomId: string }>();
-  const [searchParams] = useSearchParams();
+  const onJoinFailed = useCallback((reason: string) => {
+    setError(reason);
+    setJoining(false);
+  }, []);
 
-  const rawRole = searchParams.get('role');
-  const role: 'AUCTIONEER' | 'PARTICIPANT' =
-    rawRole && rawRole.toLowerCase() === 'auctioneer' ? 'AUCTIONEER' : 'PARTICIPANT';
-  const nameFromQuery = searchParams.get('name');
-
-  const initialTeamName = (() => {
-    let initial = '';
-
-    if (nameFromQuery && nameFromQuery.trim().length > 0) {
-      try {
-        initial = decodeURIComponent(nameFromQuery);
-      } catch {
-        initial = nameFromQuery;
-      }
-    } else if (roomId) {
-      try {
-        const stored = window.sessionStorage.getItem(`iplAuctionRoom:${roomId}:teamName`);
-        if (stored && stored.trim().length > 0) {
-          initial = stored;
-        }
-      } catch {
-        // ignore storage errors
-      }
-    }
-
-    return initial;
-  })();
-
-  const [teamName, setTeamName] = useState(initialTeamName);
-  const [confirmed, setConfirmed] = useState(initialTeamName.trim().length > 0);
-  const [joinedTeamsCount, setJoinedTeamsCount] = useState(0);
-  const [checkingCapacity, setCheckingCapacity] = useState(role === 'PARTICIPANT');
-
-  useEffect(() => {
-    if (!roomId || role !== 'PARTICIPANT') {
-      setCheckingCapacity(false);
-      return;
-    }
-
-    let cancelled = false;
-
-    const loadRoomCapacity = async () => {
-      try {
-        setCheckingCapacity(true);
-        const response = await fetch(buildApiUrl(`/api/rooms/${roomId}/state`));
-        if (!response.ok) return;
-        const data = (await response.json()) as { teams?: Array<unknown> };
-        if (!cancelled) {
-          setJoinedTeamsCount(Array.isArray(data.teams) ? data.teams.length : 0);
-        }
-      } catch {
-        if (!cancelled) {
-          setJoinedTeamsCount(0);
-        }
-      } finally {
-        if (!cancelled) setCheckingCapacity(false);
-      }
-    };
-
-    loadRoomCapacity();
-    return () => {
-      cancelled = true;
-    };
-  }, [roomId, role]);
-
-  const isRoomFull = useMemo(
-    () => role === 'PARTICIPANT' && joinedTeamsCount >= MAX_PARTICIPANTS_PER_ROOM,
-    [joinedTeamsCount, role]
-  );
-
-  if (!roomId) {
-    return null;
+  if (joining) {
+    return (
+      <AuctionDashboard
+        roomId={room}
+        role={role}
+        userName={name.trim()}
+        initialCode={access}
+        onJoinFailed={onJoinFailed}
+      />
+    );
   }
 
   return (
     <div className="app-root">
-      {!confirmed && (
-        <div className="room-modal-backdrop">
-          <div
-            className="room-modal"
-            onClick={(e) => {
-              e.stopPropagation();
-            }}
-          >
-            <div className="room-modal-header">
-              <h2>Choose your team name</h2>
-            </div>
-            <div className="room-modal-body">
-              <p className="landing-subtitle">
-                This name will be used for your team in this room and will appear on the Teams panel.
-              </p>
-              {role === 'PARTICIPANT' && (
-                <p className="landing-subtitle">
-                  {checkingCapacity
-                    ? 'Checking room capacity...'
-                    : `Participants joined: ${joinedTeamsCount}/${MAX_PARTICIPANTS_PER_ROOM}`}
-                </p>
-              )}
-              {isRoomFull && (
-                <p className="landing-subtitle" style={{ color: '#fca5a5' }}>
-                  This room already has the maximum 10 participants. No more participants can join.
-                </p>
-              )}
-              <label className="landing-label">
-                Team name
-                <input
-                  type="text"
-                  className="landing-input"
-                  placeholder="Enter your team name"
-                  value={teamName}
-                  onChange={(e) => setTeamName(e.target.value)}
-                />
-              </label>
-            </div>
-            <div className="room-modal-actions">
-              <button
-                type="button"
-                className="room-btn room-btn--primary"
-                disabled={!teamName.trim() || checkingCapacity || isRoomFull}
-                onClick={() => {
-                  const trimmed = teamName.trim();
-                  if (!trimmed || isRoomFull) return;
-                  if (roomId) {
-                    try {
-                      window.sessionStorage.setItem(`iplAuctionRoom:${roomId}:teamName`, trimmed);
-                    } catch {
-                      // ignore storage errors
-                    }
-                  }
-                  setTeamName(trimmed);
-                  setConfirmed(true);
-                }}
-              >
-                Enter room
-              </button>
-            </div>
+      <div className="room-modal-backdrop">
+        <form className="room-modal" onSubmit={(event) => {
+          event.preventDefault();
+          if (name.trim() && (!auctioneer || access)) setJoining(true);
+        }}>
+          <div className="room-modal-header"><h2>{auctioneer ? 'Rejoin as auctioneer' : 'Join a team'} · {room}</h2></div>
+          <div className="room-modal-body">
+            {error && <p className="room-modal-error" role="alert">{error}</p>}
+            <label className="landing-label">
+              {auctioneer ? 'Auctioneer name' : 'Team name'}
+              <input className="landing-input" value={name} maxLength={100} required
+                onChange={event => { setName(event.target.value); setCode(''); }} />
+            </label>
+            <label className="landing-label">
+              Private rejoin code
+              <input type="password" className="landing-input" autoComplete="off" value={code}
+                placeholder={savedCode(room, role, name) ? 'Using saved code' : auctioneer ? 'Required' : 'Leave blank for a new team'}
+                onChange={event => setCode(event.target.value)} />
+            </label>
+            <p className="landing-subtitle">
+              {auctioneer ? 'Use the private code from the browser that created the room.'
+                : 'Existing teams can rejoin even when all ten places are taken. Lost your code? Ask the auctioneer for a replacement.'}
+            </p>
           </div>
-        </div>
-      )}
-
-      {confirmed && (
-        <AuctionDashboard
-          roomId={roomId}
-          role={role}
-          userName={teamName.trim()}
-        />
-      )}
+          <div className="room-modal-actions">
+            <Link className="room-btn room-btn--secondary" to="/">Home</Link>
+            <button type="submit" className="room-btn room-btn--primary" disabled={!name.trim() || (auctioneer && !access)}>
+              Enter room
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
-};
+}
 
-export default AuctionRoomPage;
-
+export default function AuctionRoomPage() {
+  const { roomId } = useParams();
+  const [params] = useSearchParams();
+  if (!roomId || !/^[a-z0-9_-]+$/i.test(roomId)) return <Link to="/">Invalid room. Go home</Link>;
+  const role = params.get('role')?.toLowerCase() === 'auctioneer' ? 'AUCTIONEER' : 'PARTICIPANT';
+  const name = params.get('name')?.trim() || '';
+  return <RoomEntry key={JSON.stringify([roomId, role, name])} room={roomId.toLowerCase()} role={role} initialName={name} />;
+}

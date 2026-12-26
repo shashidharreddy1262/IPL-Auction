@@ -31,6 +31,8 @@ export function canTeamBidForPlayer(team: TeamWithPlayers): boolean {
 }
 
 export function getRemainingPurseCr(team: TeamWithPlayers): number {
+  // A post-auction swap changes the squad, never the amount originally paid by this team.
+  if (team.purseRemaining != null) return team.purseRemaining;
   const spent = team.players.reduce((sum, p) => sum + (p.soldPriceCr ?? 0), 0);
   return team.budgetCr - spent;
 }

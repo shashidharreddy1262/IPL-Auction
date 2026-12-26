@@ -12,6 +12,7 @@ interface TeamCardProps {
   isLeadingBidder: boolean;
   onBid: () => void;
   canBid: boolean;
+  ended?: boolean;
   onSellToTeam?: (teamId: string) => void;
 }
 
@@ -21,6 +22,7 @@ const TeamCard: React.FC<TeamCardProps> = ({
   isLeadingBidder,
   onBid,
   canBid,
+  ended,
   onSellToTeam,
 }) => {
   const [isDragOver, setIsDragOver] = useState(false);
@@ -98,7 +100,7 @@ const TeamCard: React.FC<TeamCardProps> = ({
         )}
       </div>
 
-      <div className="team-footer">
+      {!ended && <div className="team-footer">
         <button
           type="button"
           className={`team-bid-button ${isLeadingBidder ? 'team-bid-button--leading' : ''}`}
@@ -108,7 +110,7 @@ const TeamCard: React.FC<TeamCardProps> = ({
           {disabled ? label : `Bid for ${currentPlayer?.name}`}
         </button>
         {isSquadFull && <span className="team-full-warning">Squad full</span>}
-      </div>
+      </div>}
     </div>
   );
 };

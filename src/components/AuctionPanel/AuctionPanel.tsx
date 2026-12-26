@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import './AuctionPanel.css';
 import type { Player, TeamWithPlayers } from '../../types';
 import { canTeamAfford, canTeamBidForPlayer, formatPriceCr, getNextBid } from '../../utils/auction';
+import { AVAILABLE_PLAYER } from '../PlayerCard/PlayerCard';
 import Toast from '../Toast/Toast';
 import type { ToastData } from '../Toast/Toast';
 
@@ -9,6 +10,7 @@ interface AuctionPanelProps {
   auctionStarted: boolean;
   roomStateLoaded?: boolean;
   onStartAuction: () => void;
+  onSelectPlayer: (playerId: string) => void;
   currentPlayer: Player | null;
   currentBidCr: number | null;
   teams: TeamWithPlayers[];
@@ -36,6 +38,7 @@ const AuctionPanel: React.FC<AuctionPanelProps> = ({
   auctionStarted,
   roomStateLoaded = true,
   onStartAuction,
+  onSelectPlayer,
   currentPlayer,
   currentBidCr,
   teams,
@@ -56,6 +59,7 @@ const AuctionPanel: React.FC<AuctionPanelProps> = ({
   role = 'AUCTIONEER',
   myTeamId = null,
 }) => {
+  const [dragging, setDragging] = useState(false);
   const [showEndConfirm, setShowEndConfirm] = useState(false);
   const safeTeams = Array.isArray(teams) ? teams : [];
   const currentBidder = currentBidTeamId != null ? String(currentBidTeamId).trim().toLowerCase() : '';
@@ -131,22 +135,40 @@ const AuctionPanel: React.FC<AuctionPanelProps> = ({
             <button
               type="button"
               className="auction-start-btn"
+              disabled={safeTeams.length === 0}
               onClick={onStartAuction}
             >
               <span className="auction-start-btn-icon" aria-hidden />
-              START THE AUCTION
+              {safeTeams.length === 0 ? 'WAITING FOR TEAMS' : 'START THE AUCTION'}
             </button>
           ) : (
             <p className="hint">Waiting for the auctioneer to start the auction…</p>
           )}
         </div>
       ) : !currentPlayer ? (
-        <div className="auction-empty auction-empty--no-player">
+        <div
+          className={`auction-empty auction-empty--no-player${dragging ? ' auction-drop-ready' : ''}`}
+          onDragOver={event => {
+            if (!isAuctioneer || !event.dataTransfer.types.includes(AVAILABLE_PLAYER)) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={event => {
+            setDragging(false);
+            const id = event.dataTransfer.getData(AVAILABLE_PLAYER);
+            if (isAuctioneer && id) {
+              event.preventDefault();
+              onSelectPlayer(id);
+            }
+          }}
+        >
           <div className="auction-empty-content">
             {isAuctioneer && (
               <>
                 <p>No player is currently under the hammer.</p>
-                <p className="hint">Select a player from the Available Players panel to start.</p>
+                <p className="hint">Drag a player here or choose Send to Auction.</p>
               </>
             )}
             {!isAuctioneer && !currentSetCompleted && (
@@ -175,7 +197,7 @@ const AuctionPanel: React.FC<AuctionPanelProps> = ({
                   <div className="auction-end-confirm" onClick={(e) => e.stopPropagation()}>
                     <p className="auction-end-confirm-title">End auction?</p>
                     <p className="auction-end-confirm-text">
-                      Are you sure you want to end the auction? You will return to the start screen.
+                      Ending is final. To continue another day, cancel and choose Pause auction.
                     </p>
                     <div className="auction-end-confirm-actions">
                       <button
@@ -327,7 +349,7 @@ const AuctionPanel: React.FC<AuctionPanelProps> = ({
             <div className="auction-end-confirm-backdrop" onClick={() => setShowEndConfirm(false)}>
               <div className="auction-end-confirm" onClick={(e) => e.stopPropagation()}>
                 <p className="auction-end-confirm-title">End auction?</p>
-                <p className="auction-end-confirm-text">Are you sure you want to end the auction? You will return to the start screen.</p>
+                <p className="auction-end-confirm-text">Ending is final. To continue another day, cancel and choose Pause auction.</p>
                 <div className="auction-end-confirm-actions">
                   <button type="button" className="auction-end-confirm-cancel" onClick={() => setShowEndConfirm(false)}>Cancel</button>
                   <button type="button" className="auction-end-confirm-yes" onClick={() => { setShowEndConfirm(false); onEndAuction(); }}>Yes, end auction</button>

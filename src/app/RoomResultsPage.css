@@ -128,3 +128,29 @@
   padding: 4px 0;
 }
 
+
+.results-panel h2 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+.bid-summary {
+  margin: 18px 0;
+  padding: 15px;
+  background: #101d35;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.bid-stats, .bid-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-size: .85rem;
+  color: #c4cde7;
+}
+.bid-stats { margin-bottom: 14px; }
+.bid-stats b { margin-left: 4px; font-size: 1.05rem; color: var(--accent-strong); }
+.bid-line {
+  justify-content: space-between;
+  border-top: 1px solid var(--border-subtle);
+  padding: 8px 0;
+}

@@ -9,6 +9,7 @@ import TeamsPanel from '../components/TeamsPanel/TeamsPanel';
 import FeaturedPlayersPanel from '../components/FeaturedPlayersPanel/FeaturedPlayersPanel';
 import RulesModal from '../components/RulesModal/RulesModal';
 import { headerFooterAssets } from '../data/headerFooterLogos';
+import { lastName, saveCode } from './roomAccess';
 import { buildApiUrl } from '../config/api';
 
 const LandingPage = () => {
@@ -26,6 +27,10 @@ const LandingPage = () => {
   const [resultsRoomId, setResultsRoomId] = useState('');
   const [showRules, setShowRules] = useState(false);
   const [showWhyLeague, setShowWhyLeague] = useState(false);
+
+  const remembered = mode === 'create' ? '' :
+    lastName(roomCode.trim().toLowerCase(), mode === 'resume' ? 'AUCTIONEER' : 'PARTICIPANT');
+  const returningName = name.trim() || remembered;
 
   const handleCreateRoom = useCallback(async () => {
     if (!name.trim() || creating) return;
@@ -46,13 +51,13 @@ const LandingPage = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          auctioneerName: name.trim(),
           maxPlayersPerTeam: parsedMaxPlayers,
           budgetCrPerTeam: parsedBudget,
         }),
       });
       if (!response.ok) {
-        // eslint-disable-next-line no-console
-        console.error('Failed to create room', response.status);
+        setRoomModalError('Could not create a room. Check the connection and retry.');
         return;
       }
       const text = (await response.text()).trim();
@@ -70,31 +75,36 @@ const LandingPage = () => {
         }
       }
 
+      const code = response.headers.get('X-Auctioneer-Code');
+      if (!code) {
+        setRoomModalError('The server did not issue an auctioneer code. Check the backend version.');
+        return;
+      }
+      saveCode(id, 'AUCTIONEER', name.trim(), code);
       const encodedName = encodeURIComponent(name.trim());
       // The creator of the room is always the auctioneer
       navigate(`/room/${id}?role=auctioneer&name=${encodedName}`);
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('Error creating room', error);
+    } catch {
+      setRoomModalError('Could not connect. Please try again.');
     } finally {
       setCreating(false);
     }
   }, [name, creating, navigate, maxPlayersPerTeam, budgetCrPerTeam]);
 
   const handleJoinRoom = useCallback(() => {
-    if (!name.trim() || !roomCode.trim()) return;
-    const encodedName = encodeURIComponent(name.trim());
-    const trimmedCode = roomCode.trim();
+    if (!returningName || !roomCode.trim()) return;
+    const encodedName = encodeURIComponent(returningName);
+    const trimmedCode = roomCode.trim().toLowerCase();
     // Participants always join as participants, regardless of any prior role selection
     navigate(`/room/${trimmedCode}?role=participant&name=${encodedName}`);
-  }, [name, roomCode, navigate]);
+  }, [returningName, roomCode, navigate]);
 
   const handleResumeRoom = useCallback(async () => {
-    if (!name.trim() || !roomCode.trim() || resuming) return;
+    if (!returningName || !roomCode.trim() || resuming) return;
     try {
       setResuming(true);
       setRoomModalError(null);
-      const trimmedCode = roomCode.trim();
+      const trimmedCode = roomCode.trim().toLowerCase();
       const response = await fetch(buildApiUrl(`/api/rooms/${trimmedCode}/state`));
       if (response.status === 404) {
         setRoomModalError('Room not found. Please check the room ID and try again.');
@@ -104,14 +114,14 @@ const LandingPage = () => {
         setRoomModalError(`Unable to resume room right now (status ${response.status}).`);
         return;
       }
-      const encodedName = encodeURIComponent(name.trim());
+      const encodedName = encodeURIComponent(returningName);
       navigate(`/room/${trimmedCode}?role=auctioneer&name=${encodedName}`);
     } catch {
       setRoomModalError('Unable to connect to the backend. Please try again.');
     } finally {
       setResuming(false);
     }
-  }, [name, roomCode, resuming, navigate]);
+  }, [returningName, roomCode, resuming, navigate]);
 
   const handleViewResults = useCallback(() => {
     if (!resultsRoomId.trim()) return;
@@ -258,11 +268,12 @@ const LandingPage = () => {
                   </div>
                   <div className="room-modal-body">
                     <label className="landing-label">
-                      Your name
+                      {mode === 'join' ? 'Team name (use your original name to rejoin)' : 'Auctioneer name'}
                       <input
                         type="text"
                         className="landing-input"
-                        placeholder="Enter your name"
+                        maxLength={100}
+                        placeholder={remembered || 'Enter your name'}
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                       />
@@ -313,6 +324,11 @@ const LandingPage = () => {
                       </div>
                     )}
 
+                    {mode !== 'create' && (
+                      <p className="landing-subtitle">
+                        This browser remembers your private code. On a new device, enter it on the next screen.
+                      </p>
+                    )}
                     {roomModalError && (
                       <p className="room-modal-error" role="alert">
                         {roomModalError}
@@ -331,7 +347,7 @@ const LandingPage = () => {
                       type="button"
                       className="room-btn room-btn--primary"
                       disabled={
-                        !name.trim() ||
+                        !returningName ||
                         creating ||
                         resuming ||
                         (mode !== 'create' && !roomCode.trim())

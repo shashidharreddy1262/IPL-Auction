@@ -8,6 +8,7 @@ import { canTeamAfford, canTeamBidForPlayer, getNextBid } from '../../utils/auct
 interface TeamsPanelProps {
   teams: TeamWithPlayers[];
   auctionStarted: boolean;
+  ended?: boolean;
   currentPlayer: Player | null;
   currentBidCr: number | null;
   currentBidTeamId: string | null;
@@ -20,6 +21,7 @@ interface TeamsPanelProps {
 const TeamsPanel: React.FC<TeamsPanelProps> = ({
   teams,
   auctionStarted,
+  ended,
   currentPlayer,
   currentBidCr,
   currentBidTeamId,
@@ -36,18 +38,12 @@ const TeamsPanel: React.FC<TeamsPanelProps> = ({
           <UsersIcon className="landing-panel-title-icon" />
           <span>Teams</span>
         </h2>
-        {auctionStarted && safeTeams.length > 0 && (
+        {safeTeams.length > 0 && (
           <span className="panel-count">{safeTeams.length}</span>
         )}
       </div>
 
-      {!auctionStarted ? (
-        <div className="teams-panel-empty">
-          <p className="teams-panel-empty-text">
-            No teams in this room yet. When participants join with a team name, they will appear here.
-          </p>
-        </div>
-      ) : safeTeams.length === 0 ? (
+      {safeTeams.length === 0 ? (
         <div className="teams-panel-empty">
           <p className="teams-panel-empty-text">
             No teams in this room yet. When participants join with a team name, they will appear here.
@@ -77,6 +73,7 @@ const TeamsPanel: React.FC<TeamsPanelProps> = ({
                 team={team}
                 currentPlayer={currentPlayer}
                 isLeadingBidder={isLeading}
+                ended={ended}
                 canBid={effectiveCanBid}
                 onBid={() => onTeamBid(team.id)}
                 onSellToTeam={onSellToTeam}
