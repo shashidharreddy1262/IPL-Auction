@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { FixtureList } from './FixturePanel';
+import { IPL_SEASON, useFixtures } from './useFixtures';
 import type { TeamWithPlayers } from '../types';
 import type { useAuctionConnection } from './useAuctionConnection';
 
@@ -16,23 +18,28 @@ function weekLabel(monday: string) {
 interface Props {
   socket: ReturnType<typeof useAuctionConnection>;
   team?: TeamWithPlayers;
+  season?: number;
 }
 
-export default function WeeklyPicks({ socket, team }: Props) {
+export default function WeeklyPicks({ socket, team, season }: Props) {
+  // Legacy rooms and fully sold, restored squads can lack a catalog year.
+  const fixtures = useFixtures(season ?? IPL_SEASON)?.matches ?? [];
   const [week, setWeek] = useState('');
   const [matchDate, setMatchDate] = useState('');
   const { schedule, publish } = socket;
-  if (!schedule || !team) return null;
+  if (!schedule || !team) return <p role="status">Loading weekly picks…</p>;
   const weekStart = week || schedule.currentWeek;
   const saved = schedule.selections.find(s => s.weekStart === weekStart);
   const owned = (id: string) => team.players.find(player => player.id === id);
   const missing = schedule.selections.filter(s => !owned(s.captainId) || !owned(s.viceCaptainId));
   const needsChange = saved && (!owned(saved.captainId) || !owned(saved.viceCaptainId));
   const weeks = Array.from({ length: 10 }, (_, i) => shiftDay(schedule.currentWeek, i * 7));
-  const options = [...new Set([...weeks, ...schedule.selections.map(s => s.weekStart), weekStart])].sort();
+  const fixtureWeeks = fixtures.map(match => match.weekStart).filter(start => start >= schedule.currentWeek);
+  const options = [...new Set([...weeks, ...fixtureWeeks, ...schedule.selections.map(s => s.weekStart), weekStart])].sort();
+  const thisWeek = fixtures.filter(match => match.weekStart === weekStart);
 
   return (
-    <section className="squad-tools" aria-label="Weekly picks">
+    <section className="squad-tools" id="weekly-picks" aria-label="Weekly picks">
       <h2>Weekly picks · {team.name}</h2>
       <p>Monday to Sunday, India time. Save before the match starts. Changes apply to upcoming matches only.</p>
       {missing.length > 0 && !needsChange && (
@@ -46,6 +53,7 @@ export default function WeeklyPicks({ socket, team }: Props) {
           }}>
             {options.map(day => <option key={day} value={day}>
               {weekLabel(day)}{day === schedule.currentWeek ? ' · This week' : ''}
+              {fixtureWeeks.includes(day) && ' · Matches'}
               {missing.some(s => s.weekStart === day) ? ' · Update picks'
                 : schedule.selections.some(s => s.weekStart === day) ? ' · Saved' : ''}
             </option>)}
@@ -59,6 +67,14 @@ export default function WeeklyPicks({ socket, team }: Props) {
           }} />
         </label>
       </div>
+      {thisWeek.length > 0 && (
+        <details className="fixture-week">
+          <summary>View {thisWeek.length} {thisWeek.length === 1 ? 'match' : 'matches'} · IST
+            {thisWeek.some(match => match.dummy) && ' · Test data'}
+          </summary>
+          <FixtureList matches={thisWeek} />
+        </details>
+      )}
       {team.players.length < 2 ? <p>You need at least two players to choose captains.</p> : (
         <form key={[weekStart, saved?.captainId, saved?.viceCaptainId, ...team.players.map(p => p.id)].join('/')}
           onChange={event => {

@@ -1,17 +1,40 @@
+import { useGoogleSession } from './googleSession';
 import { useEffect, useRef, useState } from 'react';
 import '../setupGlobals';
 import { Client, TickerStrategy } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import { buildApiUrl } from '../config/api';
-import { saveCode, type RoomRole } from './roomAccess';
+import type { TeamWithPlayers } from '../types';
+import type { RoomRole } from './roomAccess';
 
 export interface TradeOffer {
   id: number;
   senderId: number;
   recipientId: number;
-  offeredPlayerId: string;
-  requestedPlayerId: string;
+  offeredPlayerIds: string[];
+  requestedPlayerIds: string[];
+  deadline: string | null;
+  voting: boolean;
+  approvals: number;
+  automaticApprovals: number;
+  rejections: number;
+  myVote: boolean | null;
   status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN' | 'EXPIRED';
+}
+
+export interface TradeBoard {
+  window: {
+    phase: 'PRE_SEASON' | 'WAITING' | 'CONFIRM_FINISH' | 'MID_SEASON' | 'CLOSED' | 'NO_SCHEDULE'
+      | 'AWAITING_SETUP' | 'SCHEDULED' | 'FIRST_WINDOW' | 'SECOND_WINDOW';
+    intervals: { opensAt: string; closesAt: string }[];
+    opensAt: string | null;
+    closesAt: string | null;
+    match35Start: string | null;
+    match36Start: string | null;
+  };
+  eligible: number;
+  required: number;
+  offers: TradeOffer[];
 }
 
 export interface WeeklySelection {
@@ -29,32 +52,73 @@ interface ConnectionOptions<T> {
   roomId: string;
   role: RoomRole;
   userName: string;
-  initialCode: string;
+  results?: boolean;
+  email?: string;
+  onTeamJoined?: (teamId: string) => void;
   onState: (state: T) => void;
-  onJoinFailed: (message: string) => void;
+  onJoinFailed: (message: string, code?: string) => void;
+}
+
+function roomClient() {
+  return new Client({
+    webSocketFactory: () => new SockJS(buildApiUrl('/ws')),
+    reconnectDelay: 3000,
+    heartbeatStrategy: TickerStrategy.Worker,
+    connectionTimeout: 12000,
+  });
+}
+
+// The public squad view follows trades and replacements without claiming a seat.
+export function usePublicSquads(roomId: string, enabled: boolean, onSquads: (teams: TeamWithPlayers[]) => void) {
+  useEffect(() => {
+    if (!enabled) return;
+    const client = roomClient();
+    let snapshot: AbortController | undefined;
+    const update = ({ teams }: { teams: TeamWithPlayers[] }) => {
+      onSquads(teams.map(t => ({ ...t, id: String(t.id) })));
+    };
+    client.onConnect = () => {
+      if (!client.active) return;
+      const controller = new AbortController();
+      snapshot = controller;
+      client.subscribe(`/topic/room/${roomId}/state`, message => {
+        if (!client.active) return;
+        controller.abort();
+        update(JSON.parse(message.body));
+      });
+      // Catch up on changes since the results page opened. A live update takes priority.
+      void fetch(buildApiUrl(`/api/rooms/${roomId}/state`), { signal: controller.signal })
+        .then(res => res.ok ? res.json() : null)
+        .then(state => {
+          if (state && !controller.signal.aborted) update(state);
+        })
+        .catch(() => { /* Keep the last results if the snapshot is unavailable. */ });
+    };
+    client.onWebSocketClose = () => snapshot?.abort();
+    client.activate();
+    return () => {
+      snapshot?.abort();
+      void client.deactivate();
+    };
+  }, [roomId, enabled, onSquads]);
 }
 
 export function useAuctionConnection<T extends { auctionStatus: string }>({
-  roomId, role, userName, initialCode, onState, onJoinFailed,
+  roomId, role, userName, email, onState, onJoinFailed, results = false, onTeamJoined,
 }: ConnectionOptions<T>) {
+  const { profile, refresh } = useGoogleSession();
+  const sessionKey = profile?.sessionKey;
   const clientRef = useRef<Client | null>(null);
-  const code = useRef(initialCode);
-  const [privateCode, setPrivateCode] = useState(initialCode);
-  const [reset, setReset] = useState<{ teamId: number; code: string } | null>(null);
   const [connection, setConnection] = useState<'Connecting' | 'Connected' | 'Reconnecting'>('Connecting');
-  const [trades, setTrades] = useState<TradeOffer[] | null>(null);
+  const [trades, setTrades] = useState<TradeBoard | null>(null);
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [playerUpdate, setPlayerUpdate] = useState({ count: 0, message: '' });
   const [error, setError] = useState('');
   const [myTeamId, setMyTeamId] = useState<string | null>(null);
 
   useEffect(() => {
-    const client = new Client({
-      webSocketFactory: () => new SockJS(buildApiUrl('/ws')),
-      reconnectDelay: 3000,
-      heartbeatStrategy: TickerStrategy.Worker,
-      connectionTimeout: 12000,
-    });
+    if (!sessionKey) return;
+    const client = roomClient();
     let active = true;
     let joined = false;
     let timeout: number | undefined;
@@ -63,6 +127,7 @@ export function useAuctionConnection<T extends { auctionStatus: string }>({
     let retryUntil = 0;
     let pendingState: T | undefined;
     let trading = false;
+    let refreshTimer: number | undefined;
     const refreshOffers = () => {
       if (active && joined && trading && client.connected) {
         client.publish({ destination: `/app/rooms/${roomId}/trades`, body: '{}' });
@@ -70,9 +135,9 @@ export function useAuctionConnection<T extends { auctionStatus: string }>({
     };
     const receive = (state: T) => {
       onState(state);
-      if (role === 'PARTICIPANT' && state.auctionStatus === 'ENDED' && !trading) {
+      if (results && state.auctionStatus === 'ENDED' && !trading) {
         trading = true;
-        client.publish({ destination: `/app/rooms/${roomId}/picks`, body: '{}' });
+        if (role === 'PARTICIPANT') client.publish({ destination: `/app/rooms/${roomId}/picks`, body: '{}' });
         refreshOffers();
       }
     };
@@ -80,7 +145,10 @@ export function useAuctionConnection<T extends { auctionStatus: string }>({
       if (active && client.connected) {
         client.publish({
           destination: `/app/rooms/${roomId}/join`,
-          body: JSON.stringify({ displayName: userName, role, rejoinCode: code.current }),
+          body: JSON.stringify({
+            displayName: userName, role, results, sessionKey,
+            email: !results && !wasConnected && role === 'PARTICIPANT' ? email : undefined,
+          }),
         });
       }
     };
@@ -97,8 +165,8 @@ export function useAuctionConnection<T extends { auctionStatus: string }>({
         // Never retry an occupied seat in a fresh tab.
         if (!joined && reply.code === 'OCCUPIED' && wasConnected && Date.now() < retryUntil) {
           retry = window.setTimeout(join, 2000);
-        } else if (!joined || reply.code === 'REVOKED') {
-          onJoinFailed(reason);
+        } else if (!joined) {
+          onJoinFailed(reason, reply.code);
         } else {
           setError(reason);
         }
@@ -111,19 +179,30 @@ export function useAuctionConnection<T extends { auctionStatus: string }>({
         wasConnected = true;
         if (pendingState !== undefined) receive(pendingState);
         pendingState = undefined;
-        code.current = reply.issuedCode || code.current;
-        saveCode(roomId, role, userName, code.current);
-        setPrivateCode(code.current);
+        void refresh();
         setMyTeamId(reply.teamId == null ? null : String(reply.teamId));
+        if (reply.teamId != null) onTeamJoined?.(String(reply.teamId));
         setConnection('Connected');
         setError('');
       });
-      if (role === 'PARTICIPANT') {
-        client.subscribe('/user/queue/picks', message => {
+      if (results) {
+        if (role === 'PARTICIPANT') client.subscribe('/user/queue/picks', message => {
           if (active && joined) setSchedule(JSON.parse(message.body));
         });
         client.subscribe('/user/queue/trades', message => {
-          if (active && joined) setTrades(JSON.parse(message.body));
+          if (!active || !joined) return;
+          const board: TradeBoard = JSON.parse(message.body);
+          setTrades(board);
+          // Confirm phase changes with the server, including a cutoff with no open offers.
+          window.clearTimeout(refreshTimer);
+          const period = board.window;
+          const boundary = period.closesAt ?? (period.phase === 'SCHEDULED' ? period.opensAt
+            : period.phase === 'WAITING' ? period.match35Start
+            : period.phase === 'CONFIRM_FINISH' ? period.match36Start : null);
+          if (boundary) {
+            const delay = Date.parse(boundary) - Date.now() + 500;
+            refreshTimer = window.setTimeout(refreshOffers, Math.min(86400000, delay > 0 ? delay : 60000));
+          }
         });
         client.subscribe(`/topic/room/${roomId}/trades`, refreshOffers);
       }
@@ -133,9 +212,6 @@ export function useAuctionConnection<T extends { auctionStatus: string }>({
             const reply = JSON.parse(message.body);
             setPlayerUpdate(last => ({ count: last.count + 1, message: reply.message }));
           }
-        });
-        client.subscribe('/user/queue/reset', message => {
-          if (active) setReset(JSON.parse(message.body));
         });
       }
       client.subscribe(`/topic/room/${roomId}/state`, message => {
@@ -153,6 +229,7 @@ export function useAuctionConnection<T extends { auctionStatus: string }>({
       if (joined) retryUntil = Date.now() + 45000;
       joined = false;
       trading = false;
+      window.clearTimeout(refreshTimer);
       setTrades(null);
       setSchedule(null);
       pendingState = undefined;
@@ -162,16 +239,19 @@ export function useAuctionConnection<T extends { auctionStatus: string }>({
     client.onStompError = () => {
       if (active) setError('Room connection interrupted. Retrying…');
     };
+    if (results) window.addEventListener('focus', refreshOffers);
     clientRef.current = client;
     client.activate();
     return () => {
       active = false;
+      window.clearTimeout(refreshTimer);
+      window.removeEventListener('focus', refreshOffers);
       window.clearTimeout(retry);
       window.clearTimeout(timeout);
       clientRef.current = null;
       void client.deactivate();
     };
-  }, [roomId, role, userName, onState, onJoinFailed]);
+  }, [roomId, role, userName, email, sessionKey, refresh, onState, onJoinFailed, results, onTeamJoined]);
 
   function publish(action: string, payload: object = {}) {
     const client = clientRef.current;
@@ -187,5 +267,5 @@ export function useAuctionConnection<T extends { auctionStatus: string }>({
     }
   }
 
-  return { connection, privateCode, trades, schedule, playerUpdate, myTeamId, publish, error, reset, clearReset: () => setReset(null) };
+  return { connection, trades, schedule, playerUpdate, myTeamId, publish, error };
 }

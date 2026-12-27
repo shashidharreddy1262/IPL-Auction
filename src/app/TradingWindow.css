@@ -14,8 +14,8 @@
 .trade-content p { color: #c4cde7; margin: 0 0 10px; }
 .trade-content form {
   display: grid;
-  align-items: end;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   margin: 18px 0;
 }
@@ -67,3 +67,40 @@
   .app-root:has(.trading-window) .room-created { flex-wrap: wrap; justify-content: center; }
   .trading-window form { grid-template-columns: minmax(0, 1fr); }
 }
+
+.trading-window.panel-card { box-sizing: border-box; height: auto; max-height: none; }
+.trade-content .trade-partner, .trade-preview { grid-column: 1 / -1; }
+.trade-content .trade-partner { max-width: 360px; }
+.trade-content fieldset { min-width: 0; border: 1px solid #394f72; border-radius: 12px; margin: 0; }
+.trade-content legend { color: #ffbf69; font-size: .85rem; padding: 0 6px; }
+.trade-players { overflow-y: auto; max-height: 225px; }
+.trade-players label { display: flex; gap: 9px; align-items: center; padding: 8px 4px; cursor: pointer; }
+.trade-players input { accent-color: #ffbf69; width: 16px; height: 16px; flex-shrink: 0; }
+.trade-players label:has(:checked) { color: white; background: #233656; border-radius: 6px; }
+.trade-preview { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.trade-preview small { color: #ffbcad; }
+.trade-content summary { cursor: pointer; padding: 8px 0; font-weight: 650; }
+.trade-content form.trade-setup { margin: 0; gap: 18px; }
+.trade-setup > div, .trade-setup > p { grid-column: 1 / -1; }
+.trade-content .trade-setup h3 { margin-top: 0; font-size: 1.1rem; }
+.trade-content .trade-setup p { margin-bottom: 0; line-height: 1.5; }
+.trade-content .trade-setup [role="alert"] { color: #ffb8aa; }
+.trade-setup label { min-width: 0; }
+.trade-setup input {
+  display: block;
+  color-scheme: dark;
+  color: white;
+  background: #091226;
+  margin-top: 8px;
+  padding: 10px;
+  font: inherit;
+  font-weight: 450;
+  font-size: .95rem;
+  border: 1px solid #425679;
+  border-radius: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.trade-dates { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; color: #bed1f1; }
+.trade-dates div { flex: 1 1 350px; padding: 14px; line-height: 1.6; background: #0a142a; border-radius: 10px; }
+.trade-dates strong { display: block; color: var(--accent-strong); }

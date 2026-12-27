@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import './AuctionPanel.css';
+import type { SquadLimits } from '../../app/RoomControls';
 import type { Player, TeamWithPlayers } from '../../types';
 import { canTeamAfford, canTeamBidForPlayer, formatPriceCr, getNextBid } from '../../utils/auction';
 import { AVAILABLE_PLAYER } from '../PlayerCard/PlayerCard';
@@ -9,6 +10,7 @@ import type { ToastData } from '../Toast/Toast';
 interface AuctionPanelProps {
   auctionStarted: boolean;
   roomStateLoaded?: boolean;
+  limits: SquadLimits;
   onStartAuction: () => void;
   onSelectPlayer: (playerId: string) => void;
   currentPlayer: Player | null;
@@ -37,6 +39,7 @@ const DRAG_TYPE_LIVE_PLAYER = 'application/ipl-auction-live-player';
 const AuctionPanel: React.FC<AuctionPanelProps> = ({
   auctionStarted,
   roomStateLoaded = true,
+  limits,
   onStartAuction,
   onSelectPlayer,
   currentPlayer,
@@ -62,6 +65,7 @@ const AuctionPanel: React.FC<AuctionPanelProps> = ({
   const [dragging, setDragging] = useState(false);
   const [showEndConfirm, setShowEndConfirm] = useState(false);
   const safeTeams = Array.isArray(teams) ? teams : [];
+  const underMinimum = safeTeams.filter(t => t.players.length < limits.minPlayersPerTeam);
   const currentBidder = currentBidTeamId != null ? String(currentBidTeamId).trim().toLowerCase() : '';
   const selectedBidder = selectedSellTeamId != null ? String(selectedSellTeamId).trim().toLowerCase() : '';
   const leadingTeam =
@@ -132,15 +136,13 @@ const AuctionPanel: React.FC<AuctionPanelProps> = ({
           {!roomStateLoaded ? (
             <p className="hint">Connecting to auction room…</p>
           ) : isAuctioneer ? (
-            <button
-              type="button"
-              className="auction-start-btn"
-              disabled={safeTeams.length === 0}
-              onClick={onStartAuction}
-            >
-              <span className="auction-start-btn-icon" aria-hidden />
-              {safeTeams.length === 0 ? 'WAITING FOR TEAMS' : 'START THE AUCTION'}
-            </button>
+            <div className="auction-limits">
+              <p className="hint">Squad size · {limits.minPlayersPerTeam}–{limits.maxPlayersPerTeam} players per team</p>
+              <button type="button" onClick={onStartAuction} className="auction-start-btn" disabled={safeTeams.length === 0}>
+                <span className="auction-start-btn-icon" aria-hidden />
+                {safeTeams.length === 0 ? 'WAITING FOR TEAMS' : 'START THE AUCTION'}
+              </button>
+            </div>
           ) : (
             <p className="hint">Waiting for the auctioneer to start the auction…</p>
           )}
@@ -197,7 +199,10 @@ const AuctionPanel: React.FC<AuctionPanelProps> = ({
                   <div className="auction-end-confirm" onClick={(e) => e.stopPropagation()}>
                     <p className="auction-end-confirm-title">End auction?</p>
                     <p className="auction-end-confirm-text">
-                      Ending is final. To continue another day, cancel and choose Pause auction.
+                      {underMinimum.length
+                        ? 'Each team needs at least ' + limits.minPlayersPerTeam + ' players. Still below minimum — ' +
+                          underMinimum.map(t => t.name + ' (' + t.players.length + ')').join(', ')
+                        : 'Ending is final and returns everyone home. Open Team management afterward to set trading dates. To continue later, choose Pause auction.'}
                     </p>
                     <div className="auction-end-confirm-actions">
                       <button
@@ -210,6 +215,7 @@ const AuctionPanel: React.FC<AuctionPanelProps> = ({
                       <button
                         type="button"
                         className="auction-end-confirm-yes"
+                        disabled={underMinimum.length > 0}
                         onClick={() => {
                           setShowEndConfirm(false);
                           onEndAuction();
@@ -334,28 +340,8 @@ const AuctionPanel: React.FC<AuctionPanelProps> = ({
                 >
                   {sellButtonLabel}
                 </button>
-                <button
-                  type="button"
-                  className="auction-end-btn-inline"
-                  onClick={() => setShowEndConfirm(true)}
-                >
-                  End auction
-                </button>
               </div>
             </>
-          )}
-
-          {showEndConfirm && (
-            <div className="auction-end-confirm-backdrop" onClick={() => setShowEndConfirm(false)}>
-              <div className="auction-end-confirm" onClick={(e) => e.stopPropagation()}>
-                <p className="auction-end-confirm-title">End auction?</p>
-                <p className="auction-end-confirm-text">Ending is final. To continue another day, cancel and choose Pause auction.</p>
-                <div className="auction-end-confirm-actions">
-                  <button type="button" className="auction-end-confirm-cancel" onClick={() => setShowEndConfirm(false)}>Cancel</button>
-                  <button type="button" className="auction-end-confirm-yes" onClick={() => { setShowEndConfirm(false); onEndAuction(); }}>Yes, end auction</button>
-                </div>
-              </div>
-            </div>
           )}
         </div>
       )}

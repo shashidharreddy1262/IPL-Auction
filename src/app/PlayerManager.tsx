@@ -48,7 +48,7 @@ function PlayerForm({ socket, pool, unsold, ended, teams }: Props) {
     const data = new FormData(event.currentTarget);
     const player = showDetails ? {
       id: data.get('playerId'), name: data.get('name'), country: data.get('country'),
-      role: data.get('role'), basePriceCr: ended ? old?.soldPriceCr : Number(data.get('price')),
+      role: data.get('role'), basePriceCr: Number(data.get('price')),
       setNumber: ended ? setNumber(old) : Number(data.get('set')), setContains: data.get('label'),
       franchise: data.get('franchise'), capped: data.has('capped'),
     } : null;
@@ -100,9 +100,9 @@ function PlayerForm({ socket, pool, unsold, ended, teams }: Props) {
           </select></label>
           <label>Country<input name="country" maxLength={100} defaultValue={editing?.country ?? 'India'} /></label>
           <label>Franchise<input name="franchise" maxLength={100} defaultValue={editing?.franchise} placeholder="e.g. RCB" /></label>
+          <label>Base price (Cr)<input type="number" name="price" min="0.01" step="0.01" required
+            defaultValue={ended ? undefined : old?.basePriceCr ?? 0.3} /></label>
           {!ended && <>
-            <label>Base price (Cr)<input type="number" name="price" min="0.01" step="0.01" required
-              defaultValue={old?.basePriceCr ?? 0.3} /></label>
             <label>Set number<input type="number" name="set" min="1" step="1" required list="room-sets"
               defaultValue={setNumber(old)} /></label>
             <datalist id="room-sets">

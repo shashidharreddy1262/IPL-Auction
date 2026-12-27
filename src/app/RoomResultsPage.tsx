@@ -1,180 +1,250 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import './RoomResultsPage.css';
+import GoogleAccountBar from './GoogleAccountBar';
+import { useGoogleSession } from './googleSession';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeftIcon, Cog6ToothIcon, UsersIcon, WalletIcon, BanknotesIcon } from '@heroicons/react/24/outline';
+import Leaderboard from './Leaderboard';
+import SquadWorkspace, { type ResultsView } from './SquadWorkspace';
+import type { TeamWithPlayers } from '../types';
 import { formatPriceCr } from '../utils/auction';
 import { buildApiUrl } from '../config/api';
+import './RoomResultsPage.css';
 
-interface PlayerResultDto {
+interface PlayerResult {
   id: string;
   name: string;
-  role: string;
+  role: string | null;
   basePriceCr: number | null;
   soldPriceCr: number | null;
 }
 
-interface TeamResultDto {
+interface MissedPlayer {
+  id: string;
+  name: string;
+  highestBidCr: number;
+  winningBidCr: number | null;
+  runnerUp: boolean;
+}
+
+interface TeamResult {
   id: number | string;
   name: string;
   purseRemainingCr: number;
   amountSpentCr: number;
-  players: PlayerResultDto[];
+  players: PlayerResult[];
   playersBidFor: number;
   playersBought: number;
   playersMissed: number;
-  missedPlayers: { id: string; name: string; highestBidCr: number }[];
+  missedPlayers: MissedPlayer[];
 }
 
-interface RoomResultsDto {
-  roomId: string;
+interface RoomResults {
   auctionStatus: string;
-  teams: TeamResultDto[];
+  teams: TeamResult[];
 }
 
-const RoomResultsPage = () => {
-  const roomId = useParams<{ roomId: string }>().roomId?.toLowerCase();
-  const [data, setData] = useState<RoomResultsDto | null>(null);
-  const [selectedTeamId, setSelectedTeamId] = useState<string | number | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+function money(amount: number | null) {
+  return amount == null ? 'Not recorded' : formatPriceCr(amount);
+}
+
+function BidGroup({ title, players }: { title: string; players: MissedPlayer[] }) {
+  return (
+    <details className="bid-group" open={players.length > 0}>
+      <summary>{title} <span>{players.length}</span></summary>
+      {players.length === 0 ? <p className="results-note">No players in this category.</p> : (
+        <table className="results-table" aria-label={title}>
+          <thead><tr><th>Player</th><th>Highest bid</th><th>Winning bid</th></tr></thead>
+          <tbody>
+            {players.map(p => (
+              <tr key={p.id}>
+                <th scope="row">{p.name}</th>
+                <td>{money(p.highestBidCr)}</td>
+                <td>{p.winningBidCr == null ? 'Unsold' : money(p.winningBidCr)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </details>
+  );
+}
+
+function AuctionBids({ team }: { team: TeamResult }) {
+  const close = team.missedPlayers.filter(p => p.runnerUp);
+  const earlier = team.missedPlayers.filter(p => !p.runnerUp);
+  return (
+    <section className="results-panel bid-summary" aria-labelledby="bid-heading">
+      <h2 id="bid-heading">{team.name} · Auction bids</h2>
+      <dl className="results-stats">
+        <div><dt>Players bid for</dt><dd>{team.playersBidFor}</dd></div>
+        <div><dt>Players bought</dt><dd>{team.playersBought}</dd></div>
+        <div><dt>Missed out on</dt><dd>{team.playersMissed}</dd></div>
+      </dl>
+      {team.playersMissed > 0 ? (
+        <>
+          <BidGroup title="Missed by one bid" players={close} />
+          <BidGroup title="Outbid earlier" players={earlier} />
+        </>
+      ) : <p className="results-note">No missed bids recorded.</p>}
+    </section>
+  );
+}
+
+function Squad({ team, ended }: { team: TeamResult; ended: boolean }) {
+  return (
+    <>
+      <section className="results-panel results-players" aria-labelledby="squad-heading">
+        <div className="squad-scoreboard">
+          <div className="squad-identity">
+            <span aria-hidden="true">{team.name.slice(0, 2).toUpperCase()}</span>
+            <div><h2 id="squad-heading">{team.name}</h2><p>Current squad</p></div>
+          </div>
+          <dl className="results-stats">
+            <div><dt><WalletIcon />Purse remaining</dt><dd>{money(team.purseRemainingCr)}</dd></div>
+            <div><dt><BanknotesIcon />Amount spent</dt><dd>{money(team.amountSpentCr)}</dd></div>
+            <div><dt><UsersIcon />Squad size</dt><dd>{team.players.length}</dd></div>
+          </dl>
+        </div>
+        {team.players.length === 0 ? <p className="results-note">No players on this team.</p> : (
+          <table className="results-table" aria-label={team.name + ' current squad'}>
+            <thead>
+              <tr><th>Player</th><th className="col-role">Role</th><th>Base price</th><th>Final bid</th></tr>
+            </thead>
+            <tbody>
+              {team.players.map((p, index) => (
+                <tr className="results-player-row" key={p.id}>
+                  <th scope="row">
+                    <span className="player-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+                    <span>{p.name}</span>
+                    <small className="mobile-role">{p.role || 'Role unavailable'}</small>
+                  </th>
+                  <td className="col-role"><span>{p.role || 'Role unavailable'}</span></td>
+                  <td className="col-base">{money(p.basePriceCr)}</td>
+                  <td className="col-final">{money(p.soldPriceCr)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+      {ended && team.missedPlayers && <AuctionBids key={team.id} team={team} />}
+    </>
+  );
+}
+
+function Results({ roomId }: { roomId: string }) {
+  const [data, setData] = useState<RoomResults | null>(null);
+  const ownTeamId = useRef('');
+  const { profile } = useGoogleSession();
+  const linkedName = profile?.rooms.find(r => r.roomCode === roomId && r.role === 'PARTICIPANT')?.displayName;
+  const [selectedTeamId, setSelectedTeamId] = useState('');
+  const selectOwnTeam = useCallback((teamId: string) => {
+    ownTeamId.current = teamId;
+    setSelectedTeamId(teamId);
+  }, []);
+  const [params, setParams] = useSearchParams();
+  const section = params.get('view');
+  const ended = data?.auctionStatus === 'ENDED';
+  const view: ResultsView = section === 'squad' || section === 'schedule' || section === 'management'
+    || (ended && (section === 'leaderboard' || section === 'trades' || section === 'picks')) ? section : null;
+  const [accessOpen, setAccessOpen] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!roomId) return;
-    const load = async () => {
+    const controller = new AbortController();
+    async function load() {
       try {
-        setLoading(true);
-        setError(null);
-        const res = await fetch(buildApiUrl(`/api/rooms/${roomId}/results`));
+        const res = await fetch(buildApiUrl(`/api/rooms/${roomId}/results`), { signal: controller.signal });
         if (!res.ok) {
-          setError(`Failed to load results (status ${res.status})`);
+          setError(res.status === 404 ? 'Room not found. Check the room ID.' : 'Could not load room results.');
           return;
         }
-        const json = (await res.json()) as RoomResultsDto;
+        const json: RoomResults = await res.json();
+        const own = json.teams.find(t => t.name.toLowerCase() === linkedName?.toLowerCase());
+        ownTeamId.current = own ? String(own.id) : '';
+        setSelectedTeamId(ownTeamId.current || String(json.teams[0]?.id ?? ''));
         setData(json);
-        if (json.teams && json.teams.length > 0) {
-          setSelectedTeamId(json.teams[0].id);
-        }
       } catch {
-        setError('Error loading results');
-      } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setError('Could not load the results. Check your connection.');
       }
-    };
-    load();
-  }, [roomId]);
+    }
+    void load();
+    return () => controller.abort();
+  }, [roomId, linkedName]);
 
-  const selectedTeam = useMemo(
-    () => data?.teams.find((t) => String(t.id) === String(selectedTeamId)) ?? null,
-    [data, selectedTeamId]
-  );
+  // Trades move players, while spending and bid history stay with the original team.
+  const updateSquads = useCallback((teams: TeamWithPlayers[]) => {
+    setData(previous => {
+      if (!previous) return previous;
+      const known = new Map(previous.teams.flatMap(t => t.players.map(p => [p.id, p] as const)));
+      const updated = previous.teams.map(team => {
+        const live = teams.find(t => t.id === String(team.id));
+        if (!live) return team;
+        const players = live.players.map(p => {
+          const saved = known.get(p.id);
+          return {
+            id: p.id, name: p.name, role: p.role || saved?.role || null,
+            basePriceCr: p.basePriceCr > 0 ? p.basePriceCr : saved?.basePriceCr ?? null,
+            soldPriceCr: p.soldPriceCr ?? saved?.soldPriceCr ?? null,
+          };
+        });
+        return { ...team, players };
+      });
+      return { ...previous, teams: updated };
+    });
+  }, []);
 
-  if (!roomId) {
-    return null;
+  function changeView(next: ResultsView) {
+    if (next === 'squad' && ownTeamId.current) setSelectedTeamId(ownTeamId.current);
+    setParams(next ? { view: next } : {}, { replace: true });
   }
 
+  const selected = data?.teams.find(t => String(t.id) === selectedTeamId);
   return (
-    <div className="app-root">
-      <header className="app-header">
-        <div className="app-header-inner">
-          <p className="app-subtitle">
-            Room <strong>{roomId}</strong> · Auction results
-          </p>
-          {data?.auctionStatus === 'ENDED' && (
-            <Link className="room-btn room-btn--primary" to={`/room/${roomId}`}>Rejoin for weekly picks and trades</Link>
-          )}
-        </div>
+    <main className="results-main">
+      <header className="results-heading">
+        <Link to="/"><ArrowLeftIcon />Home</Link>
+        <div><h1>Room results</h1><span>{roomId.toUpperCase()}</span></div>
+        {ended && selected && (
+          <button type="button" aria-label="Room access" aria-expanded={accessOpen}
+            onClick={() => setAccessOpen(open => !open)}>
+            <Cog6ToothIcon /><span>Room access</span>
+          </button>
+        )}
       </header>
-
-      <main className="results-main">
-        {loading && <div className="results-loading">Loading results…</div>}
-        {error && <div className="results-error">{error}</div>}
-
-        {data && data.teams && data.teams.length > 0 && (
+      <GoogleAccountBar />
+      {error ? <p className="results-error" role="alert">{error}</p>
+        : !data ? <p role="status">Loading room results…</p>
+        : (
           <>
-            <section className="results-teams-strip">
-              {data.teams.map((team, index) => {
-                const isActive = String(team.id) === String(selectedTeamId);
-                return (
-                  <button
-                    key={team.id}
-                    type="button"
-                    className={`results-team-chip ${isActive ? 'results-team-chip--active' : ''}`}
-                    onClick={() => setSelectedTeamId(team.id)}
-                  >
-                    <span className="results-team-chip-index">{index + 1}</span>
-                    <span className="results-team-chip-name">{team.name}</span>
-                  </button>
-                );
-              })}
-            </section>
-
-            {selectedTeam && (
-              <section className="results-panel">
-                <div className="results-summary">
-                  <div className="results-summary-item">
-                    <span className="label">Purse remaining</span>
-                    <span className="value">{formatPriceCr(selectedTeam.purseRemainingCr)}</span>
-                  </div>
-                  <div className="results-summary-item">
-                    <span className="label">Amount spent</span>
-                    <span className="value">{formatPriceCr(selectedTeam.amountSpentCr)}</span>
-                  </div>
-                  <div className="results-summary-item">
-                    <span className="label">Squad size</span>
-                    <span className="value">{selectedTeam.players.length}</span>
-                  </div>
-                </div>
-
-                {data.auctionStatus === 'ENDED' && selectedTeam.missedPlayers && (
-                  <section className="bid-summary">
-                    <h2>{selectedTeam.name} · Auction bids</h2>
-                    <div className="bid-stats">
-                      <span>Players bid for <b>{selectedTeam.playersBidFor}</b></span>
-                      <span>Bought <b>{selectedTeam.playersBought}</b></span>
-                      <span>Missed <b>{selectedTeam.playersMissed}</b></span>
-                    </div>
-                    {selectedTeam.playersMissed > 0 ? (
-                      <>
-                        <div className="bid-line"><strong>Missed players</strong><strong>Team’s highest bid</strong></div>
-                        {selectedTeam.missedPlayers.map(p => (
-                          <div className="bid-line" key={p.id}><span>{p.name}</span><b>{formatPriceCr(p.highestBidCr)}</b></div>
-                        ))}
-                      </>
-                    ) : <small>No missed bids recorded.</small>}
-                  </section>
-                )}
-                <div className="results-players">
-                  <h2>Current squad</h2>
-                  <div className="results-players-header">
-                    <span className="col-name">Player</span>
-                    <span className="col-role">Role</span>
-                    <span className="col-base">Base Price</span>
-                    <span className="col-final">Final Bid</span>
-                  </div>
-                  {selectedTeam.players.length === 0 ? (
-                    <div className="results-players-empty">No players on this team.</div>
-                  ) : (
-                    selectedTeam.players.map((p) => (
-                      <div key={p.id} className="results-player-row">
-                        <span className="col-name">{p.name}</span>
-                        <span className="col-role">{p.role}</span>
-                        <span className="col-base">{formatPriceCr(p.basePriceCr)}</span>
-                        <span className="col-final">{formatPriceCr(p.soldPriceCr)}</span>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </section>
+            <SquadWorkspace key={profile?.email} ended={ended} roomId={roomId} view={view} onView={changeView}
+              accessOpen={accessOpen} onSquads={updateSquads} onTeamJoined={selectOwnTeam} />
+            {view === 'leaderboard' && <Leaderboard roomId={roomId} teams={data.teams} />}
+            {!selected && (view === null || view === 'squad') && (
+              <p className="results-note">No teams have joined this room yet.</p>
+            )}
+            {view === 'squad' && selected && (
+              <>
+                <nav className="results-teams-strip" aria-label="View team">
+                  {data.teams.map(team => (
+                    <button key={team.id} type="button" className="results-team-chip"
+                      aria-pressed={selectedTeamId === String(team.id)}
+                      onClick={() => setSelectedTeamId(String(team.id))}>
+                      {team.name}
+                    </button>
+                  ))}
+                </nav>
+                <Squad team={selected} ended={ended} />
+              </>
             )}
           </>
         )}
-
-        {data && (!data.teams || data.teams.length === 0) && !loading && !error && (
-          <div className="results-empty">No results found for this room.</div>
-        )}
-      </main>
-    </div>
+    </main>
   );
-};
+}
 
-export default RoomResultsPage;
-
+export default function RoomResultsPage() {
+  const roomId = useParams<{ roomId: string }>().roomId?.toLowerCase();
+  if (!roomId || !/^[a-z0-9_-]+$/.test(roomId)) return <Link to="/">Invalid room. Go home</Link>;
+  return <Results key={roomId} roomId={roomId} />;
+}

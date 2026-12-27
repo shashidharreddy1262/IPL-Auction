@@ -1,8 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import WeeklyPicks from './WeeklyPicks';
+import { Link, Navigate } from 'react-router-dom';
 import PlayerManager from './PlayerManager';
 import './SquadTools.css';
-import TradingWindow from './TradingWindow';
 import RoomControls, { type AuctionStatus } from './RoomControls';
 import { useAuctionConnection } from './useAuctionConnection';
 import { DocumentDuplicateIcon, ShareIcon } from '@heroicons/react/24/outline';
@@ -65,6 +64,8 @@ function normalizePlayerFromApi(p: PlayerFromApi): Player {
     basePriceCr,
     status: 'available',
     setId,
+    season: p.season,
+    contractPriceCr: p.contractPriceCr,
     setContains: p.setContains ?? p.set_contains ?? '',
     franchise: p.franchise != null ? String(p.franchise) : undefined,
     capped: p.capped === 1 || p.capped === true,
@@ -93,12 +94,14 @@ interface AuctionDashboardProps {
   roomId: string;
   role: 'AUCTIONEER' | 'PARTICIPANT';
   userName: string;
-  initialCode: string;
-  onJoinFailed: (message: string) => void;
+  email?: string;
+  onJoinFailed: (message: string, code?: string) => void;
 }
 
-function AuctionDashboard({ roomId, role, userName, initialCode, onJoinFailed }: AuctionDashboardProps) {
+function AuctionDashboard({ roomId, role, userName, email, onJoinFailed }: AuctionDashboardProps) {
   const [availablePlayers, setAvailablePlayers] = useState<Player[]>([]);
+  const [season, setSeason] = useState<number>();
+  const [limits, setLimits] = useState({ minPlayersPerTeam: 20, maxPlayersPerTeam: 25 });
   const [roomStateLoaded, setRoomStateLoaded] = useState(false);
   const [unsoldPlayers, setUnsoldPlayers] = useState<Player[]>([]);
   // Start with no teams; they will be loaded from backend state to avoid flashing default 10 teams on refresh
@@ -123,6 +126,8 @@ function AuctionDashboard({ roomId, role, userName, initialCode, onJoinFailed }:
 
   interface BackendAuctionState {
     roomId?: string;
+    minPlayersPerTeam: number;
+    maxPlayersPerTeam: number;
     auctionStatus: AuctionStatus;
     currentPlayer?: Player | null;
     currentBid?: number | string | null;
@@ -140,8 +145,10 @@ function AuctionDashboard({ roomId, role, userName, initialCode, onJoinFailed }:
       const nextAvailable = rawAvailable.map(normalizePlayerFromApi);
       if (!initialized.current || state.auctionStatus === 'NOT_STARTED') {
         initialized.current = true;
-        const list = buildSetsFromApiPlayers([...rawAvailable, ...(state.unsoldPlayers ?? []),
-          ...(state.currentPlayer ? [state.currentPlayer] : [])]);
+        const pool = [...rawAvailable, ...(state.unsoldPlayers ?? []), ...(state.currentPlayer ? [state.currentPlayer] : [])];
+        const list = buildSetsFromApiPlayers(pool);
+        const year = pool.find(p => p.season)?.season ?? state.teams?.flatMap(t => t.players).find(p => p.season)?.season;
+        if (year) setSeason(year);
         setAuctionSetsFromData(list);
         const remaining = new Set(nextAvailable.map(player => player.setId));
         const first = list.find(set => remaining.has(set.id));
@@ -207,6 +214,7 @@ function AuctionDashboard({ roomId, role, userName, initialCode, onJoinFailed }:
       const bidder = state.highestBidderTeamId ?? state.highest_bidder_team_id;
       setCurrentBidTeamId(bidder == null ? null : String(bidder));
       setCurrentBidCr(rawBid == null ? null : Number(rawBid));
+      setLimits({ minPlayersPerTeam: state.minPlayersPerTeam, maxPlayersPerTeam: state.maxPlayersPerTeam });
       setStatus(state.auctionStatus);
       setRoomStateLoaded(true);
 
@@ -245,7 +253,7 @@ function AuctionDashboard({ roomId, role, userName, initialCode, onJoinFailed }:
     []
   );
 
-  const socket = useAuctionConnection({ roomId, role, userName, initialCode, onJoinFailed, onState: applyBackendState });
+  const socket = useAuctionConnection({ roomId, role, userName, email, onJoinFailed, onState: applyBackendState });
   const { publish, myTeamId } = socket;
   const controlsDisabled = socket.connection !== 'Connected' || status === 'PAUSED';
 
@@ -310,6 +318,14 @@ function AuctionDashboard({ roomId, role, userName, initialCode, onJoinFailed }:
   };
   const handleDismissToast = useCallback(() => setToast(null), []);
 
+  if (!roomStateLoaded) return (
+    <div className="app-root">
+      <p role="status">{socket.connection === 'Reconnecting' ? 'Reconnecting to the auction…' : 'Connecting to the auction…'}</p>
+      <Link className="room-btn room-btn--secondary" to="/">Back home</Link>
+    </div>
+  );
+  if (status === 'ENDED') return <Navigate to="/" replace state={{ endedRoomId: roomId }} />;
+
   return (
     <div className="app-root">
       <header className="app-header">
@@ -322,7 +338,7 @@ function AuctionDashboard({ roomId, role, userName, initialCode, onJoinFailed }:
             </div>
             <div className="app-header-brand">
               <h1 className="app-title-main">
-                <span className="app-title-main-base">IPL 2026</span>
+                <span className="app-title-main-base">IPL {season}</span>
                 <span className="app-title-main-gradient">FANTASY</span>
                 <span className="app-title-main-gradient">AUCTION</span>
               </h1>
@@ -365,18 +381,11 @@ function AuctionDashboard({ roomId, role, userName, initialCode, onJoinFailed }:
         </div>
       </header>
 
-      <RoomControls roomId={roomId} host={role === 'AUCTIONEER'} status={status} teams={teams} socket={socket} />
+      <RoomControls roomId={roomId} host={role === 'AUCTIONEER'} status={status} limits={limits} teams={teams} socket={socket} />
       <main className="app-main" inert={controlsDisabled}>
-        {roomStateLoaded && role === 'AUCTIONEER' && (status === 'NOT_STARTED' || status === 'ENDED') && (
-          <PlayerManager socket={socket} teams={teams} pool={availablePlayers}
-            unsold={unsoldPlayers} ended={status === 'ENDED'} />
+        {roomStateLoaded && role === 'AUCTIONEER' && status === 'NOT_STARTED' && (
+          <PlayerManager socket={socket} teams={teams} pool={availablePlayers} unsold={unsoldPlayers} ended={false} />
         )}
-        {status === 'ENDED' && role === 'PARTICIPANT' && (
-          <WeeklyPicks socket={socket} team={teams.find(team => team.id === myTeamId)} />
-        )}
-        {status === 'ENDED' ? (
-          <TradingWindow socket={socket} teams={teams} host={role === 'AUCTIONEER'} />
-        ) : (
         <div className="top-panels-carousel-wrap">
           <div className="top-panels-scroll-wrap">
           <section className="top-panels">
@@ -395,6 +404,7 @@ function AuctionDashboard({ roomId, role, userName, initialCode, onJoinFailed }:
           <AuctionPanel
             auctionStarted={auctionStarted}
             roomStateLoaded={roomStateLoaded}
+            limits={limits}
             onStartAuction={() => publish('start')}
             onSelectPlayer={handleStartAuctionForPlayer}
             isAuctioneer={role === 'AUCTIONEER'}
@@ -429,16 +439,14 @@ function AuctionDashboard({ roomId, role, userName, initialCode, onJoinFailed }:
           </div>
         </div>
 
-        )}
-
         <section className="teams-section">
           <TeamsPanel
             teams={teams}
             auctionStarted={auctionStarted}
-            ended={status === 'ENDED'}
-            currentPlayer={status === 'ENDED' ? null : currentPlayer}
+            ended={false}
+            currentPlayer={currentPlayer}
             currentBidCr={currentBidCr}
-            currentBidTeamId={status === 'ENDED' ? null : currentBidTeamId}
+            currentBidTeamId={currentBidTeamId}
             onTeamBid={handleTeamBid}
             onSellToTeam={handleSellToTeam}
             role={role}

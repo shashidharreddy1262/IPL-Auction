@@ -1,0 +1,36 @@
+.auction-header, .room-library h2, .account-rooms a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.auction-header { padding-bottom: 20px; border-bottom: 1px solid #304568; min-height: 66px; }
+.auction-header .account-bar { max-width: min(100%, 320px); margin: 0; }
+.auction-header .account-bar:has(.account-identity) { max-width: max-content; }
+.auction-header .account-identity { font-size: .88rem; }
+.room-library { margin-top: 32px; border-top: 1px solid #304568; padding: 22px 0; }
+.room-library h2 { justify-content: flex-start; gap: 9px; margin: 0 0 16px; font-size: 1.12rem; }
+.room-library h2 svg { color: var(--accent-strong); }
+.account-rooms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 286px), 1fr)); gap: 12px; }
+.account-rooms a {
+  text-decoration: none;
+  color: var(--text-main);
+  padding: 17px;
+  background: #0e1a33;
+  border: 1px solid #304568;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+.account-rooms a:hover { border-color: var(--accent-strong); }
+.account-rooms small { display: block; font-size: .76rem; margin-top: 5px; color: #a9bfde; font-weight: 450; }
+.room-library-action { color: var(--accent-strong); white-space: nowrap; font-size: .88rem; text-align: right; }
+.room-library-action small::first-letter { text-transform: uppercase; }
+.room-library-action svg { vertical-align: middle; max-width: 16px; margin-left: 5px; }
+@media (max-width: 500px) {
+  .auction-header { gap: 8px; }
+  .auction-header .account-bar:has(.google-button) { max-width: 245px; }
+  .auction-header .account-identity { gap: 6px; }
+  .auction-header .account-identity span { font-size: .74rem; text-align: right; }
+  .auction-header .account-identity button { padding: 8px; font-size: .8rem; }
+}

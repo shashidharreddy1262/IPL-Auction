@@ -1,76 +1,52 @@
-import { useCallback, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import AuctionDashboard from './AuctionDashboard';
-import { lastName, savedCode, type RoomRole } from './roomAccess';
+import { useGoogleSession } from './googleSession';
+import type { RoomRole } from './roomAccess';
 
-function RoomEntry({ room, role, initialName }: { room: string; role: RoomRole; initialName: string }) {
-  const auctioneer = role === 'AUCTIONEER';
-  const [name, setName] = useState(initialName || lastName(room, role));
-  const [code, setCode] = useState('');
+function RoomEntry({ room, role, name }: { room: string; role: RoomRole; name: string }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [email] = useState<string | undefined>(() => location.state?.leaderboardEmail);
   const [error, setError] = useState('');
-  const [joining, setJoining] = useState(Boolean(initialName && (!auctioneer || savedCode(room, role, initialName))));
-  const access = code.trim() || savedCode(room, role, name);
+  const [ended, setEnded] = useState(false);
 
-  const onJoinFailed = useCallback((reason: string) => {
+  useEffect(() => {
+    if (location.state?.leaderboardEmail) {
+      navigate(location.pathname, { replace: true, state: { name, role } });
+    }
+  }, [location, navigate, name, role]);
+
+  const onJoinFailed = useCallback((reason: string, code?: string) => {
+    setEnded(code === 'ENDED');
     setError(reason);
-    setJoining(false);
   }, []);
 
-  if (joining) {
-    return (
-      <AuctionDashboard
-        roomId={room}
-        role={role}
-        userName={name.trim()}
-        initialCode={access}
-        onJoinFailed={onJoinFailed}
-      />
-    );
+  if (!error) {
+    return <AuctionDashboard roomId={room} role={role} userName={name} email={email} onJoinFailed={onJoinFailed} />;
   }
 
   return (
-    <div className="app-root">
-      <div className="room-modal-backdrop">
-        <form className="room-modal" onSubmit={(event) => {
-          event.preventDefault();
-          if (name.trim() && (!auctioneer || access)) setJoining(true);
-        }}>
-          <div className="room-modal-header"><h2>{auctioneer ? 'Rejoin as auctioneer' : 'Join a team'} · {room}</h2></div>
-          <div className="room-modal-body">
-            {error && <p className="room-modal-error" role="alert">{error}</p>}
-            <label className="landing-label">
-              {auctioneer ? 'Auctioneer name' : 'Team name'}
-              <input className="landing-input" value={name} maxLength={100} required
-                onChange={event => { setName(event.target.value); setCode(''); }} />
-            </label>
-            <label className="landing-label">
-              Private rejoin code
-              <input type="password" className="landing-input" autoComplete="off" value={code}
-                placeholder={savedCode(room, role, name) ? 'Using saved code' : auctioneer ? 'Required' : 'Leave blank for a new team'}
-                onChange={event => setCode(event.target.value)} />
-            </label>
-            <p className="landing-subtitle">
-              {auctioneer ? 'Use the private code from the browser that created the room.'
-                : 'Existing teams can rejoin even when all ten places are taken. Lost your code? Ask the auctioneer for a replacement.'}
-            </p>
-          </div>
-          <div className="room-modal-actions">
-            <Link className="room-btn room-btn--secondary" to="/">Home</Link>
-            <button type="submit" className="room-btn room-btn--primary" disabled={!name.trim() || (auctioneer && !access)}>
-              Enter room
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <main className="entry-page">
+      <section className="entry-card entry-failed">
+        <h1>{ended ? 'Auction ended' : 'Unable to join room'}</h1>
+        <p role="alert">{error}</p>
+        <Link className="entry-back" to={'/auction?room=' + room}>Back to room setup</Link>
+        {ended ? <Link className="entry-submit" to={'/results/' + room}>View results</Link>
+          : <button className="entry-submit" onClick={() => setError('')}>Try again</button>}
+      </section>
+    </main>
   );
 }
 
 export default function AuctionRoomPage() {
-  const { roomId } = useParams();
-  const [params] = useSearchParams();
-  if (!roomId || !/^[a-z0-9_-]+$/i.test(roomId)) return <Link to="/">Invalid room. Go home</Link>;
-  const role = params.get('role')?.toLowerCase() === 'auctioneer' ? 'AUCTIONEER' : 'PARTICIPANT';
-  const name = params.get('name')?.trim() || '';
-  return <RoomEntry key={JSON.stringify([roomId, role, name])} room={roomId.toLowerCase()} role={role} initialName={name} />;
+  const room = useParams().roomId?.toLowerCase();
+  const { state } = useLocation();
+  const { profile } = useGoogleSession();
+  if (!room || !/^[a-z0-9_-]+$/.test(room)) return <Link to="/">Invalid room. Go home</Link>;
+  const membership = profile?.rooms.find(r => r.roomCode === room);
+  const name = membership?.displayName ?? state?.name;
+  if (!profile?.sessionKey || !name) return <Navigate replace to={'/auction?room=' + room} />;
+  const role = membership?.role ?? (state?.role === 'AUCTIONEER' ? 'AUCTIONEER' : 'PARTICIPANT');
+  return <RoomEntry key={JSON.stringify([room, role, name, profile.email])} room={room} role={role} name={name} />;
 }

@@ -1,5 +1,7 @@
 import './App.css';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import GoogleSessionProvider from './app/GoogleSessionProvider';
+import { BrowserRouter, Routes, Route, Outlet } from 'react-router-dom';
+import RoomEntryPage from './app/RoomEntryPage';
 import LandingPage from './app/LandingPage';
 import AuctionRoomPage from './app/AuctionRoomPage';
 import RoomResultsPage from './app/RoomResultsPage';
@@ -9,8 +11,11 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<LandingPage />} />
-        <Route path="/room/:roomId" element={<AuctionRoomPage />} />
-        <Route path="/results/:roomId" element={<RoomResultsPage />} />
+        <Route element={<GoogleSessionProvider><Outlet /></GoogleSessionProvider>}>
+          <Route path="/auction" element={<RoomEntryPage />} />
+          <Route path="/room/:roomId" element={<AuctionRoomPage />} />
+          <Route path="/results/:roomId" element={<RoomResultsPage />} />
+        </Route>
       </Routes>
     </BrowserRouter>
   );

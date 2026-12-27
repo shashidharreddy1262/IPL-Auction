@@ -11,6 +11,8 @@ export interface Player {
   status: PlayerStatus;
   soldPriceCr?: number;
   soldToTeamId?: string;
+  season?: number;
+  contractPriceCr?: number;
   setContains?: string;
   setId: string; // which auction set this player belongs to (from set_number / set_contains in DB)
   franchise?: string; // current IPL team shortName e.g. RCB, MI (from DB franchise)
@@ -31,6 +33,8 @@ export interface PlayerFromApi {
   set_number?: number;
   set_contains?: string;
   setNumber?: number;
+  season?: number;
+  contractPriceCr?: number;
   setContains?: string;
   setId?: string;
 }

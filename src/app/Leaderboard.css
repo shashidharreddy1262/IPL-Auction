@@ -1,0 +1,81 @@
+.standings-heading, .standings-heading h2, .room-leaderboard button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.standings-heading {
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 22px 24px;
+  background: linear-gradient(115deg, #1b3869, #13213a);
+}
+.standings-heading h2 svg { width: 23px; color: var(--accent-strong); }
+.standings-heading p {
+  font-size: .84rem;
+  color: #c4d4ee;
+  margin: 9px 0 0;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.standings-heading strong {
+  background: #433322;
+  color: #ffd28f;
+  padding: 3px 7px;
+  border-radius: 5px;
+  margin-right: 7px;
+  white-space: nowrap;
+}
+.room-leaderboard button {
+  border: 1px solid #59749d;
+  border-radius: 10px;
+  color: #e0edff;
+  padding: 9px 13px;
+  background: #132340;
+  font-weight: 600;
+  cursor: pointer;
+}
+.room-leaderboard button:hover { background: #243d65; }
+.room-leaderboard button:disabled { opacity: .65; cursor: wait; }
+.standings-heading button svg { width: 16px; }
+.score-preview { margin: 12px 24px; }
+.room-leaderboard table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.room-leaderboard :is(th, td) {
+  border-top: 1px solid var(--line);
+  padding: 13px 24px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.room-leaderboard thead th {
+  color: var(--muted);
+  background: #111f39;
+  font-size: .72rem;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.room-leaderboard tr > :first-child { width: 90px; text-align: center; }
+.room-leaderboard tr > :last-child { text-align: right; white-space: nowrap; }
+.room-leaderboard td:last-child { font-size: 1.05rem; font-weight: 700; }
+.room-leaderboard td span {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: .85rem;
+  font-weight: 700;
+  color: #c2d5f7;
+  background: #1b2c49;
+}
+.room-leaderboard [data-rank="1"] { background: #ffbf6910; color: #ffcf89; }
+.room-leaderboard [data-rank="1"] span { background: #ffbf69; color: #301c07; }
+.room-leaderboard [data-rank="2"] span { background: #cddbef; color: #192743; }
+.room-leaderboard [data-rank="3"] span { background: #d79a72; color: #321806; }
+@media (max-width: 620px) {
+  .standings-heading { padding: 16px 12px; }
+  .standings-heading p { font-size: .75rem; }
+  .standings-heading button { padding: 8px; gap: 4px; font-size: .78rem; }
+  .room-leaderboard tr > :first-child { width: 52px; }
+  .room-leaderboard :is(th, td) { padding: 11px 8px; }
+  .room-leaderboard thead th { font-size: .62rem; }
+  .room-leaderboard table { font-size: .86rem; }
+}

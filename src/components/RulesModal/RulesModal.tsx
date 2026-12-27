@@ -29,9 +29,9 @@ const RulesModal: React.FC<RulesModalProps> = ({ isOpen, onClose, iplMainLogoUrl
             <h3>1. League Overview</h3>
             <ul>
               <li><strong>Total Participants (Team Managers):</strong> e.g. 6 (or 10)</li>
-              <li>Each participant owns and manages 1 fantasy franchise</li>
+              <li>Sign in with Google to host or play. Each account has one role per room.</li>
               <li>Teams are built through a live mega auction</li>
-              <li>Player performances earn points via the official IPL Fantasy scoring system (iplfantasy.com)</li>
+              <li>Player performances earn fantasy points under the league scoring rules</li>
               <li>The team with the highest cumulative points at the end of the IPL season wins</li>
             </ul>
           </section>
@@ -48,9 +48,8 @@ const RulesModal: React.FC<RulesModalProps> = ({ isOpen, onClose, iplMainLogoUrl
           <section>
             <h3>3. Budget & Squad Size</h3>
             <ul>
-              <li>Each team gets <strong>₹120 Crore</strong> virtual budget</li>
-              <li><strong>Minimum players:</strong> 16</li>
-              <li><strong>Maximum players:</strong> 25</li>
+              <li>The auctioneer sets each team’s purse when creating the room. The default is <strong>₹120 Cr</strong>.</li>
+              <li>The auctioneer sets squad limits before starting. The default is 20–25 players.</li>
               <li>No restriction on overseas players</li>
             </ul>
           </section>
@@ -88,16 +87,20 @@ const RulesModal: React.FC<RulesModalProps> = ({ isOpen, onClose, iplMainLogoUrl
 
           <section>
             <h3>6. Team Management & Scoring 📊</h3>
-            <p>Points are tracked using the <strong>iplfantasy.com</strong> official scoring system.</p>
+            <ul>
+              <li>After the auction, choose <strong>Leaderboard</strong> on the home page and enter your room ID to view standings or manage your team.</li>
+              <li>Choose a captain (2×) and a different vice-captain (1.5×) each week.</li>
+              <li>After the auction ends, the auctioneer publishes one or two trading windows in IST under Team management.</li>
+              <li>Swap one or more players each way. Both owners must agree before the window closes.</li>
+              <li>A strict majority of the remaining teams must approve. Missing votes count as approvals after six hours. With only two teams, both owners’ agreement completes the trade.</li>
+            </ul>
           </section>
 
           <section>
             <h3>7. Budget & Validity Rules</h3>
             <ul>
-              <li>Teams must stay within ₹120 Cr budget</li>
-              <li>Teams cannot exceed 25 players</li>
-              <li>Teams must have at least 16 players</li>
-              <li>Teams violating squad rules will not be considered</li>
+              <li>Teams must stay within the room’s budget.</li>
+              <li>Every squad must meet the room limits at the end of the auction and after every trade</li>
             </ul>
           </section>
 
@@ -111,7 +114,7 @@ const RulesModal: React.FC<RulesModalProps> = ({ isOpen, onClose, iplMainLogoUrl
             <ul>
               <li>No collusion between managers</li>
               <li>No reversing completed auction purchases</li>
-              <li>Once sold, player ownership is final</li>
+              <li>Trading leaves the original purchase price and purse unchanged</li>
               <li>Respectful conduct expected from all</li>
             </ul>
           </section>

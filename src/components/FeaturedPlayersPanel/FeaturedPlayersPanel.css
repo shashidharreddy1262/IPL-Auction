@@ -52,3 +52,14 @@
   height: 14px;
   color: var(--accent-blue-strong);
 }
+
+.landing-featured-select {
+  width: 100%;
+  padding: 5px 8px;
+  background: #0c1224;
+  color: var(--text-main);
+  font: inherit;
+  font-size: .8rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+}

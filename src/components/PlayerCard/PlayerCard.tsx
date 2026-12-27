@@ -33,7 +33,12 @@ const PlayerCard: React.FC<PlayerCardProps> = ({
       <div className="player-main">
         <div className="player-left">
           <div className="player-name">{player.name}</div>
-          {player.franchise && <div className="player-franchise">{player.franchise}</div>}
+          {player.franchise && (
+            <div className="player-franchise">
+              {player.franchise}
+              {player.contractPriceCr != null && <> · Contract {formatPriceCr(player.contractPriceCr)}</>}
+            </div>
+          )}
           <div className="player-role">{player.role}</div>
         </div>
         <div className="player-right">

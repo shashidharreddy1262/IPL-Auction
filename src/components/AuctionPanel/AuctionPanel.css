@@ -635,3 +635,6 @@
   color: var(--text-muted);
 }
 
+
+.auction-limits { width: min(100%, 300px); }
+.auction-end-confirm-yes:disabled { opacity: .5; cursor: not-allowed; }
