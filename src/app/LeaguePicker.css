@@ -1,0 +1,52 @@
+.league-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.league-picker > span {
+  font-size: .72rem;
+  font-weight: 700;
+  color: #aabfdf;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  margin-right: 6px;
+}
+.league-picker button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 1px solid #3b537c;
+  background: #0d1a33;
+  color: #e3edff;
+  border-radius: 30px;
+  padding: 10px 16px;
+  min-height: 42px;
+  font-size: .9rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.league-picker button:hover { border-color: #88b4f5; }
+.league-picker button[aria-pressed=true] {
+  background: #ffb44813;
+  color: var(--accent-strong);
+  border-color: var(--accent);
+}
+.league-picker i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid #637fa7; display: grid; place-items: center; }
+.league-picker [aria-pressed=true] i { background: var(--accent-strong); border-color: transparent; }
+.league-picker i svg { width: 12px; height: 12px; stroke-width: 3.5; color: #0c1932; }
+.league-picker small {
+  font-size: .76rem;
+  color: #b8cae9;
+  font-weight: 500;
+  padding-left: 10px;
+  border-left: 1px solid #56637b;
+}
+.entry-card .league-picker { margin: 24px 0; }
+@media (max-width: 720px) {
+  .league-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .league-picker > span { grid-column: 1/-1; }
+  .league-picker button { border-radius: 13px; padding: 10px 4px; font-size: .82rem; flex-wrap: wrap; gap: 4px 6px; }
+  .league-picker small { width: 100%; padding-left: 0; border: 0; }
+}

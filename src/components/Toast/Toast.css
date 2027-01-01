@@ -1,85 +1,58 @@
-.toast {
-  padding: 12px 24px;
-  border-radius: 12px;
-  font-size: 0.95rem;
-  font-weight: 600;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  animation: toast-in 0.3s ease-out;
-}
-
-.toast--inline {
-  display: flex;
+.auction-result {
+  --result-color: #87ebc1;
+  --result-tint: #4adaa016;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  font-size: 0.82rem;
-  font-weight: 500;
-  border-radius: 8px;
-  width: 100%;
-  min-height: 40px;
-  max-width: 100%;
-  box-sizing: border-box;
+  gap: 10px 14px;
+  margin: 0 var(--desk-pad) var(--desk-pad);
+  padding: 15px 18px;
+  border: 1px solid #395877;
+  border-left: 3px solid var(--result-color);
+  border-radius: 15px;
+  background: linear-gradient(105deg, var(--result-tint), transparent 75%), #08172e;
+  box-shadow: 0 8px 20px #02081a33;
 }
-
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
+.auction-result--unsold {
+  --result-color: var(--accent-strong);
+  --result-tint: #ffbf6917;
+}
+.auction-result .result-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--result-color);
+  background: var(--result-tint);
+  border-radius: 50%;
+}
+.auction-result .result-icon svg { width: 27px; }
+.auction-result .result-player, .auction-result .result-amount {
+  display: grid;
+  gap: 3px;
+  color: #f4f8ff;
+  font-size: 1.08rem;
+}
+.auction-result .result-label {
+  color: var(--result-color);
+  font-size: .69rem;
+  font-weight: 750;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.auction-result .result-detail { color: var(--desk-muted); font-size: .84rem; }
+.auction-result .result-detail b { color: #e3efff; }
+.auction-result .result-amount { text-align: right; color: var(--accent-strong); font-size: 1.25rem; }
+.auction-result .result-amount .result-label { color: var(--desk-muted); }
+@media (max-width: 520px) {
+  .auction-result { grid-template-columns: auto minmax(0, 1fr); padding: 12px; gap: 8px 10px; }
+  .auction-result .result-icon { width: 36px; height: 36px; }
+  .auction-result .result-amount { grid-column: 2; text-align: left; font-size: 1.05rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .auction-result { animation: auction-result-in .2s ease-out; }
+  @keyframes auction-result-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.toast--inline.toast--sold {
-  background: linear-gradient(135deg, #16a34a, #15803d);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.toast--inline.toast--unsold {
-  background: linear-gradient(135deg, #475569, #334155);
-  color: #e2e8f0;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.toast-icon {
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-
-.toast-content {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-  justify-content: center;
-}
-
-.toast-player {
-  font-weight: 600;
-  font-size: 0.88rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.toast-heading {
-  font-weight: 700;
-  font-size: 0.9rem;
-  letter-spacing: 0.04em;
-}
-
-.toast-detail {
-  font-size: 0.78rem;
-  opacity: 0.95;
-}
-
-.toast-price {
-  font-size: 0.78rem;
-  opacity: 0.95;
 }

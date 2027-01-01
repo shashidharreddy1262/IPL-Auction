@@ -1,8 +1,10 @@
+import type { League } from './leagues';
 import { createContext, useContext } from 'react';
 import type { RoomRole } from './roomAccess';
 import { buildApiUrl } from '../config/api';
 
 export interface Membership {
+  league: League;
   roomCode: string;
   role: RoomRole;
   displayName: string;

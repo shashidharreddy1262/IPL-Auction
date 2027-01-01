@@ -6,6 +6,7 @@ import SockJS from 'sockjs-client';
 import { buildApiUrl } from '../config/api';
 import type { TeamWithPlayers } from '../types';
 import type { RoomRole } from './roomAccess';
+import type { Booster, MatchWeek } from './boosterCards';
 
 export interface TradeOffer {
   id: number;
@@ -43,7 +44,20 @@ export interface WeeklySelection {
   viceCaptainId: string;
 }
 
+export interface WeekHistory {
+  weekStart: string;
+  picks: { captain: string; viceCaptain: string; savedAt: string }[];
+  booster: Booster | null;
+  lockedAt: string | null;
+  matchNumber: number | null;
+  matchStartsAt: string | null;
+}
+
 interface Schedule {
+  weeks?: MatchWeek[];
+  history?: WeekHistory[];
+  boosterWeeks: Partial<Record<Booster, string>>;
+  boosterMatches: Partial<Record<Booster, number>>;
   currentWeek: string;
   selections: WeeklySelection[];
 }
@@ -111,6 +125,7 @@ export function useAuctionConnection<T extends { auctionStatus: string }>({
   const clientRef = useRef<Client | null>(null);
   const [connection, setConnection] = useState<'Connecting' | 'Connected' | 'Reconnecting'>('Connecting');
   const [trades, setTrades] = useState<TradeBoard | null>(null);
+  const [fixtureRevision, setFixtureRevision] = useState(0);
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [playerUpdate, setPlayerUpdate] = useState({ count: 0, message: '' });
   const [error, setError] = useState('');
@@ -205,6 +220,12 @@ export function useAuctionConnection<T extends { auctionStatus: string }>({
           }
         });
         client.subscribe(`/topic/room/${roomId}/trades`, refreshOffers);
+        client.subscribe(`/topic/room/${roomId}/fixtures`, () => {
+          if (!active || !joined) return;
+          setFixtureRevision(n => n + 1);
+          if (role === 'PARTICIPANT') client.publish({ destination: `/app/rooms/${roomId}/picks`, body: '{}' });
+          refreshOffers();
+        });
       }
       if (role === 'AUCTIONEER') {
         client.subscribe('/user/queue/players', message => {
@@ -267,5 +288,5 @@ export function useAuctionConnection<T extends { auctionStatus: string }>({
     }
   }
 
-  return { connection, trades, schedule, playerUpdate, myTeamId, publish, error };
+  return { connection, trades, schedule, fixtureRevision, playerUpdate, myTeamId, publish, error };
 }

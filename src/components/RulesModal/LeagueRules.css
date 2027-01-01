@@ -1,0 +1,29 @@
+.league-rules { border-top: 1px solid #304468; margin-top: 18px; }
+.league-rules details { border-bottom: 1px solid #304468; }
+.league-rules summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  list-style: none;
+  font-weight: 650;
+  padding: 17px 0;
+  cursor: pointer;
+  font-size: .96rem;
+  line-height: 1.45;
+}
+.league-rules summary::-webkit-details-marker { display: none; }
+.league-rules summary:focus-visible { outline: 2px solid #9bc5ff; outline-offset: 2px; }
+.league-rules summary span { color: #91b1de; font-size: .78rem; letter-spacing: .05em; }
+.league-rules summary:hover, .league-rules details[open] summary span { color: var(--accent-strong); }
+.league-rules summary svg { width: 16px; height: 16px; margin-left: auto; flex-shrink: 0; color: #9eb5dc; }
+.league-rules details[open] svg { transform: rotate(180deg); color: var(--accent-strong); }
+.league-rules details > div { padding: 0 10px 18px 32px; font-size: .89rem; line-height: 1.6; color: #b4c6e1; }
+.league-rules details p { margin: 0; }
+.league-rules details p + p { margin-top: 10px; }
+.league-rules table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: .83rem; }
+.league-rules td, .league-rules th { text-align: left; padding: 5px; border-bottom: 1px solid #304468; }
+.league-rules th { color: var(--accent-strong); }
+@media (max-width: 480px) {
+  .league-rules details > div { padding-left: 0; }
+  .league-rules summary { gap: 9px; font-size: .89rem; }
+}

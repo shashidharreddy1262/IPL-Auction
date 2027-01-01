@@ -1,0 +1,54 @@
+.fantasy-rules { display: grid; gap: 18px; color-scheme: dark; }
+.fantasy-rules header, .rules-actions, .fantasy-rules footer > div, .rules-kicker, .rule-button {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.fantasy-rules header { justify-content: space-between; }
+.fantasy-rules :is(header, aside, footer), .rules-group {
+  border-radius: 18px; border: 1px solid var(--line); background: linear-gradient(125deg,#142848,#0a172e);
+  padding: clamp(14px, 2vw, 22px);
+}
+.fantasy-rules h2 { font-size: clamp(1.65rem, 3vw, 2.1rem); margin: 6px 0; letter-spacing: -.03em; }
+.fantasy-rules h2 em { color: var(--accent-strong); font: italic 500 1.08em Georgia, serif; }
+.fantasy-rules h3 { margin: 0 0 9px; font-size: 1.08rem; }
+.fantasy-rules p { margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.55; }
+.fantasy-rules p + p { margin-top: 6px; }
+.fantasy-rules .rules-saved { color: #84edc6; }
+.fantasy-rules .results-error { color: #ffb9b9; }
+.rules-kicker, .rules-head { color: #b7d7fc; text-transform: uppercase; font-weight: 700; letter-spacing: .08em; font-size: .72rem; }
+.fantasy-rules svg { width: 19px; }
+.rules-kicker svg { color: var(--accent-strong); }
+.rule-button {
+  cursor: pointer; font: inherit; font-weight: 650; font-size: .89rem; color: #e5efff; padding: 10px 14px;
+  background: #1c3557; border: 1px solid #44628a; border-radius: 12px; min-height: 42px;
+}
+.rule-button.primary { color: #231604; background: linear-gradient(105deg,#ffa92c,#ffd793); border-color: #ffd38c; }
+.rule-button:enabled:hover { filter: brightness(1.12); }
+.rule-button:disabled { opacity: .5; cursor: default; }
+.rules-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.rules-columns {
+  display: grid; grid-template-columns: minmax(0,1fr) 90px; gap: 10px;
+  align-items: center; padding: 10px 0; text-align: center;
+}
+.rules-columns + .rules-columns { border-top: 1px solid #98b9e329; font-size: .89rem; }
+.rules-columns span:first-child { text-align: left; }
+.rules-columns b { color: var(--accent-strong); }
+.rules-columns[data-custom=true] b {
+  border-radius: 7px;
+  padding-block: 4px;
+  background: #ffbf6914;
+  box-shadow: 0 0 0 1px #ffbf6999;
+  text-align: center;
+}
+.rules-columns[data-custom=true] input { border-color: var(--accent-strong); }
+.rules-columns input {
+  width: 100%; min-width: 0; background: #081832; color: var(--accent-strong); font: inherit; border: 1px solid #46648e;
+  border-radius: 9px; padding: 8px 3px; text-align: center;
+}
+.rules-columns input:focus-visible { outline: 2px solid var(--accent-strong); }
+.fantasy-rules footer > div { justify-content: flex-end; margin-top: 14px; }
+.fantasy-rules footer .rule-button:first-child { margin-right: auto; }
+@media (max-width: 820px) {
+  .rules-grid { grid-template-columns: minmax(0, 1fr); }
+  .rules-columns { grid-template-columns: minmax(0,1fr) 82px; gap: 6px; }
+  .rules-columns input { font-size: 1rem; }
+}

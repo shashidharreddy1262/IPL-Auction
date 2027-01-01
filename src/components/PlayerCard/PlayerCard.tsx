@@ -11,6 +11,7 @@ interface PlayerCardProps {
   onClick?: () => void;
   actionLabel?: string;
   disabled?: boolean;
+  allowDrag?: boolean;
 }
 
 const PlayerCard: React.FC<PlayerCardProps> = ({
@@ -19,13 +20,14 @@ const PlayerCard: React.FC<PlayerCardProps> = ({
   onClick,
   actionLabel,
   disabled,
+  allowDrag = true,
 }) => {
   return (
     <div
       className={`player-card ${highlight ? 'player-card--highlight' : ''}`}
-      draggable={!!onClick && !disabled}
+      draggable={allowDrag && !!onClick && !disabled}
       onDragStart={event => {
-        if (!onClick || disabled) return;
+        if (!allowDrag || !onClick || disabled) return;
         event.dataTransfer.setData(AVAILABLE_PLAYER, player.id);
         event.dataTransfer.effectAllowed = 'move';
       }}

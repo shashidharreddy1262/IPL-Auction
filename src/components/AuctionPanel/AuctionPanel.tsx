@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
+import { BoltIcon, HandRaisedIcon, PlayIcon, SignalIcon, TrophyIcon, UserPlusIcon } from '@heroicons/react/24/outline';
+import { getTeamLogoUrl } from '../../data/teamLogos';
 import './AuctionPanel.css';
+import type { League } from '../../app/leagues';
 import type { SquadLimits } from '../../app/RoomControls';
 import type { Player, TeamWithPlayers } from '../../types';
 import { canTeamAfford, canTeamBidForPlayer, formatPriceCr, getNextBid } from '../../utils/auction';
@@ -8,8 +11,10 @@ import Toast from '../Toast/Toast';
 import type { ToastData } from '../Toast/Toast';
 
 interface AuctionPanelProps {
+  league: League;
   auctionStarted: boolean;
   roomStateLoaded?: boolean;
+  participantCount: number | null;
   limits: SquadLimits;
   onStartAuction: () => void;
   onSelectPlayer: (playerId: string) => void;
@@ -21,13 +26,10 @@ interface AuctionPanelProps {
   onBid: (teamId: string) => void;
   onSellToTeam: (teamId: string) => void;
   onUnsold: () => void;
-  onEndAuction: () => void;
   selectedSetName?: string;
   currentSetCompleted: boolean;
   toast: ToastData | null;
   onDismissToast: () => void;
-  soldImageUrl?: string;
-  unsoldImageUrl?: string;
   isAuctioneer?: boolean;
   connectionError?: string | null;
   role?: 'AUCTIONEER' | 'PARTICIPANT';
@@ -37,8 +39,10 @@ interface AuctionPanelProps {
 const DRAG_TYPE_LIVE_PLAYER = 'application/ipl-auction-live-player';
 
 const AuctionPanel: React.FC<AuctionPanelProps> = ({
+  league,
   auctionStarted,
   roomStateLoaded = true,
+  participantCount,
   limits,
   onStartAuction,
   onSelectPlayer,
@@ -50,22 +54,18 @@ const AuctionPanel: React.FC<AuctionPanelProps> = ({
   onBid,
   onSellToTeam,
   onUnsold,
-  onEndAuction,
   selectedSetName,
   currentSetCompleted,
   toast,
   onDismissToast,
-  soldImageUrl,
-  unsoldImageUrl,
   isAuctioneer = true,
   connectionError = null,
   role = 'AUCTIONEER',
   myTeamId = null,
 }) => {
   const [dragging, setDragging] = useState(false);
-  const [showEndConfirm, setShowEndConfirm] = useState(false);
   const safeTeams = Array.isArray(teams) ? teams : [];
-  const underMinimum = safeTeams.filter(t => t.players.length < limits.minPlayersPerTeam);
+  const readyToStart = participantCount == null ? safeTeams.length > 0 : safeTeams.length === participantCount;
   const currentBidder = currentBidTeamId != null ? String(currentBidTeamId).trim().toLowerCase() : '';
   const selectedBidder = selectedSellTeamId != null ? String(selectedSellTeamId).trim().toLowerCase() : '';
   const leadingTeam =
@@ -124,32 +124,38 @@ const AuctionPanel: React.FC<AuctionPanelProps> = ({
       ? `Sell to ${selectedTeam.shortName || selectedTeam.name || 'team'}`
       : 'No bid';
 
+  const logo = getTeamLogoUrl(currentPlayer?.franchise, league);
   return (
-    <section className="panel-card auction-panel">
-      <div className="panel-header">
-        <h2 className="panel-title">Auctioneer</h2>
-        {currentPlayer && <span className="panel-count">Live</span>}
+    <section className="desk-panel auction-stage" aria-label="Auction">
+      <div className="stage-heading">
+        <span className="desk-kicker"><SignalIcon aria-hidden="true" />
+          {auctionStarted ? 'Live auction' : 'Auction lobby'}
+        </span>
+        <span className={currentPlayer ? 'stage-badge bidding' : 'stage-badge'}>
+          {currentPlayer ? 'Bidding open' : auctionStarted ? 'Between players' : 'Before the first bid'}
+        </span>
       </div>
 
       {!auctionStarted ? (
-        <div className="auction-empty auction-empty--start">
-          {!roomStateLoaded ? (
-            <p className="hint">Connecting to auction room…</p>
-          ) : isAuctioneer ? (
-            <div className="auction-limits">
-              <p className="hint">Squad size · {limits.minPlayersPerTeam}–{limits.maxPlayersPerTeam} players per team</p>
-              <button type="button" onClick={onStartAuction} className="auction-start-btn" disabled={safeTeams.length === 0}>
-                <span className="auction-start-btn-icon" aria-hidden />
-                {safeTeams.length === 0 ? 'WAITING FOR TEAMS' : 'START THE AUCTION'}
+        <div className="stage-ready">
+          <div className="stage-symbol"><TrophyIcon aria-hidden="true" /></div>
+          {!roomStateLoaded ? <p>Connecting to the auction room…</p> : <>
+            <h2>{!isAuctioneer ? <>You’re <em>in</em></> : readyToStart
+              ? <>Ready to <em>start?</em></> : <>Waiting for <em>teams</em></>}</h2>
+            <dl className="stage-limits" aria-label="Squad limits per team">
+              <div><dt>Minimum players</dt><dd>{limits.minPlayersPerTeam}</dd></div>
+              <div><dt>Maximum players</dt><dd>{limits.maxPlayersPerTeam}</dd></div>
+            </dl>
+            {isAuctioneer ? (
+              <button type="button" onClick={onStartAuction} className="desk-button gold" disabled={!readyToStart}>
+                <PlayIcon aria-hidden="true" />Start the auction
               </button>
-            </div>
-          ) : (
-            <p className="hint">Waiting for the auctioneer to start the auction…</p>
-          )}
+            ) : <p>Waiting for the auctioneer to start the auction.</p>}
+          </>}
         </div>
       ) : !currentPlayer ? (
         <div
-          className={`auction-empty auction-empty--no-player${dragging ? ' auction-drop-ready' : ''}`}
+          className={'stage-ready stage-next' + (dragging ? ' auction-drop-ready' : '')}
           onDragOver={event => {
             if (!isAuctioneer || !event.dataTransfer.types.includes(AVAILABLE_PLAYER)) return;
             event.preventDefault();
@@ -166,125 +172,53 @@ const AuctionPanel: React.FC<AuctionPanelProps> = ({
             }
           }}
         >
-          <div className="auction-empty-content">
-            {isAuctioneer && (
-              <>
-                <p>No player is currently under the hammer.</p>
-                <p className="hint">Drag a player here or choose Send to Auction.</p>
-              </>
-            )}
-            {!isAuctioneer && !currentSetCompleted && (
-              <>
-                <p>Waiting for the auctioneer to bring the next player under the hammer.</p>
-                <p className="hint">Please wait while the next player is sent to the auction panel.</p>
-              </>
-            )}
-            {currentSetCompleted && selectedSetName && (
-              <p className="auction-set-completed">
-                <strong>{selectedSetName}</strong> completed. We will start the next set in a few minutes.
-              </p>
-            )}
-          </div>
-          {isAuctioneer && (
-            <>
-              <button
-                type="button"
-                className="auction-end-btn-inline auction-end-btn--bottom-left"
-                onClick={() => setShowEndConfirm(true)}
-              >
-                End auction
-              </button>
-              {showEndConfirm && (
-                <div className="auction-end-confirm-backdrop" onClick={() => setShowEndConfirm(false)}>
-                  <div className="auction-end-confirm" onClick={(e) => e.stopPropagation()}>
-                    <p className="auction-end-confirm-title">End auction?</p>
-                    <p className="auction-end-confirm-text">
-                      {underMinimum.length
-                        ? 'Each team needs at least ' + limits.minPlayersPerTeam + ' players. Still below minimum — ' +
-                          underMinimum.map(t => t.name + ' (' + t.players.length + ')').join(', ')
-                        : 'Ending is final and returns everyone home. Open Team management afterward to set trading dates. To continue later, choose Pause auction.'}
-                    </p>
-                    <div className="auction-end-confirm-actions">
-                      <button
-                        type="button"
-                        className="auction-end-confirm-cancel"
-                        onClick={() => setShowEndConfirm(false)}
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        className="auction-end-confirm-yes"
-                        disabled={underMinimum.length > 0}
-                        onClick={() => {
-                          setShowEndConfirm(false);
-                          onEndAuction();
-                        }}
-                      >
-                        Yes, end auction
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </>
-          )}
+          <div className="stage-symbol"><UserPlusIcon aria-hidden="true" /></div>
+          <h2>{isAuctioneer ? <>Choose a <em>player</em></> : <>Up <em>next</em></>}</h2>
+          <p>{isAuctioneer ? 'Drag a player here or use Send to Auction in the Available list.'
+            : 'The auctioneer is choosing the next player.'}</p>
+          {currentSetCompleted && selectedSetName && <p><strong>{selectedSetName}</strong> complete.</p>}
         </div>
       ) : (
-        <div className="auction-body">
+        <div className="stage-live">
           <div
-            className="auction-player-info auction-player-info--draggable"
+            className="stage-player"
             draggable
             onDragStart={(e) => {
               e.dataTransfer.setData(DRAG_TYPE_LIVE_PLAYER, '1');
               e.dataTransfer.effectAllowed = 'move';
             }}
           >
-            <div className="auction-player-main">
+            <div className="stage-profile">
+              <div className="stage-crest">
+                {logo ? <img src={logo} alt="" draggable={false} /> : <HandRaisedIcon aria-hidden="true" />}
+              </div>
               <div>
-                <div className="auction-player-name">{currentPlayer.name}</div>
-                {currentPlayer.franchise && (
-                  <div className="auction-player-franchise">{currentPlayer.franchise}</div>
-                )}
-                <div className="auction-player-role">{currentPlayer.role}</div>
-              </div>
-              <div className="auction-player-meta">
-                {currentPlayer.country} · {currentPlayer.capped === true ? 'Capped' : currentPlayer.capped === false ? 'Uncapped' : '–'}
+                <h2>{currentPlayer.name}</h2>
+                <p>{[currentPlayer.franchise, currentPlayer.role, currentPlayer.country,
+                  currentPlayer.capped === true ? 'Capped' : currentPlayer.capped === false ? 'Uncapped' : ''].filter(Boolean).join(' · ')}</p>
               </div>
             </div>
-
-            <div className="auction-prices">
-              <div className="price-block price-block--base">
-                <span className="label">Base Price</span>
-                <span className="value">{formatPriceCr(currentPlayer.basePriceCr)}</span>
+            <div className="stage-board" aria-live="polite" aria-atomic="true">
+              <span>{leadingTeamLabel ? 'Current bid' : 'Opening bid'}</span>
+              <strong>{formatPriceCr(currentBidCr ?? currentPlayer.basePriceCr)}</strong>
+              <div className="stage-facts">
+                <div><span>Base price</span><b>{formatPriceCr(currentPlayer.basePriceCr)}</b></div>
+                <div><span>Leading team</span><b>{leadingTeamLabel || 'No bids yet'}</b></div>
               </div>
-              <div className="price-block price-block--current-bid">
-                <span className="label">Current Bid</span>
-                <span className="value value--current-bid">
-                  {formatPriceCr(currentBidCr ?? currentPlayer.basePriceCr)}
-                </span>
-              </div>
-            </div>
-
-            <div className="auction-leading">
-              <span className="label">Leading Team</span>
-              <span className="value">
-                {leadingTeamLabel ? leadingTeamLabel : 'No bids yet'}
-              </span>
             </div>
           </div>
-
           {isParticipantView && currentPlayer && (
-            <div className="auction-participant-bid">
+            <div className="stage-bid">
               <button
                 type="button"
-                className="auction-participant-bid-btn"
+                className="desk-button gold"
                 disabled={!participantCanBid || !participantNextBidCr}
                 onClick={() => {
                   if (!participantCanBid || !participantNextBidCr || !myTeamId) return;
                   onBid(myTeamId);
                 }}
               >
+                <BoltIcon aria-hidden="true" />
                 {participantCanBid && participantNextBidCr
                   ? `Bid ${formatPriceCr(participantNextBidCr)}`
                   : isOwnTeamLeading
@@ -314,13 +248,12 @@ const AuctionPanel: React.FC<AuctionPanelProps> = ({
                   {connectionError}
                 </p>
               )}
-              <div className="auction-hint auction-hint--above">
-                Once bidding ends, select the winning team and click ‘Sell To’ to award the player.
-              </div>
-              <div className="auction-actions auction-actions--row">
+              <p>{currentBidTeamId ? 'When bidding ends, award the player to the leading team.'
+                : 'Waiting for the first bid. Mark unsold if no team bids.'}</p>
+              <div className="stage-actions">
                 {!currentBidTeamId && (
                   <button
-                    className="auction-action-btn auction-action-btn--unsold auction-mark-unsold-btn"
+                    className="desk-button"
                     type="button"
                     onClick={() => onUnsold()}
                   >
@@ -328,9 +261,7 @@ const AuctionPanel: React.FC<AuctionPanelProps> = ({
                   </button>
                 )}
                 <button
-                  className={`auction-action-btn auction-sell-to-team-btn ${
-                    currentBidTeamId ? 'auction-action-btn--sold' : 'auction-sell-to-team-btn--no-bid'
-                  }`}
+                  className={currentBidTeamId ? 'desk-button gold' : 'desk-button'}
                   type="button"
                   onClick={() => {
                     if (!effectiveSellTeamId || !canSelectedTeamAccept) return;
@@ -346,17 +277,7 @@ const AuctionPanel: React.FC<AuctionPanelProps> = ({
         </div>
       )}
 
-      {auctionStarted && toast && (
-        <div className="auction-toast-wrap">
-          <Toast
-            data={toast}
-            soldImageUrl={soldImageUrl}
-            unsoldImageUrl={unsoldImageUrl}
-            onDismiss={onDismissToast}
-            duration={2000}
-          />
-        </div>
-      )}
+      {auctionStarted && toast && <Toast data={toast} onDismiss={onDismissToast} />}
     </section>
   );
 };

@@ -20,7 +20,7 @@ body:has(.results-main) { background-color: #020308; background-repeat: no-repea
   align-items: center;
   margin-bottom: 22px;
 }
-.results-heading > *, .results-nav button, .squad-identity, .results-stats dt {
+.results-heading > *, .results-nav button, .results-stats dt {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -49,24 +49,6 @@ body:has(.results-main) { background-color: #020308; background-repeat: no-repea
   padding: 4px 8px;
   border-radius: 6px;
 }
-.results-groups {
-  display: flex;
-  gap: clamp(18px, 4vw, 36px);
-  border-bottom: 1px solid var(--line);
-  margin: 14px 0 20px;
-}
-.results-groups button {
-  padding: 13px 2px;
-  color: var(--muted);
-  background: none;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  cursor: pointer;
-  font-size: clamp(.88rem, 2vw, 1rem);
-  font-weight: 650;
-}
-.results-groups button:hover { color: white; }
-.results-groups button[aria-pressed=true] { color: var(--accent-strong); border-bottom-color: currentColor; }
 .results-nav {
   display: grid;
   grid-auto-flow: column;
@@ -99,53 +81,45 @@ body:has(.results-main) { background-color: #020308; background-repeat: no-repea
   color: var(--accent-strong);
 }
 .results-nav button[aria-pressed=true] svg { background: var(--accent-strong); color: #192034; }
-.results-teams-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.results-team-chip {
-  padding: 8px 15px;
-  border-radius: 24px;
-  font-size: .85rem;
-  background: #101b33;
-  border-color: #354769;
+.results-teams-strip, .squad-roles { display: flex; flex-wrap: wrap; gap: 8px; }
+.results-teams-strip { margin: 22px 0 14px; }
+.results-team-chip, .squad-roles button {
+  padding: 10px 15px;
+  border-radius: 12px;
+  font-size: .86rem;
+  font-weight: 650;
+  color: #d9e9ff;
+  background: #132744;
+  border: 1px solid #39577f;
+  cursor: pointer;
   overflow-wrap: anywhere;
 }
-.results-team-chip[aria-pressed=true] { color: #131e33; background: #e0edff; border-color: #e0edff; }
+.results-team-chip[aria-pressed=true], .squad-roles button[aria-pressed=true] {
+  color: #261804;
+  background: linear-gradient(115deg,#ff9f1c,#ffcd74);
+  border-color: #ffd689;
+}
 .results-panel, .results-error {
-  border-radius: 18px;
-  background: #0b1529;
-  border: 1px solid var(--line);
+  --squad-pad: clamp(14px, 2.5vw, 26px);
+  border-radius: 19px;
+  background: linear-gradient(115deg,#132a4d,#0b162c 63%);
+  border: 1px solid #324a70;
   overflow: hidden;
-  box-shadow: 0 12px 32px #01061240;
+  box-shadow: 0 12px 50px #0003;
 }
-.results-panel h2 { font-size: 1.18rem; letter-spacing: -.02em; overflow-wrap: anywhere; }
-.squad-scoreboard {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr);
-  align-items: center;
-  gap: 18px;
-  padding: 25px 24px;
-  background: linear-gradient(115deg, #1b3869 0%, #132644 55%, #13213a 100%);
-}
-.squad-identity { gap: 14px; min-width: 0; }
-.squad-identity h2 { font-size: 1.52rem; line-height: 1.2; }
-.squad-identity p { margin: 4px 0 0; font-size: .86rem; color: #b9cdeb; }
-.squad-identity > span {
-  flex: 0 0 52px;
-  display: grid;
-  place-items: center;
-  height: 56px;
-  padding-bottom: 5px;
-  background: linear-gradient(155deg, #ffde9e, #ff9f1c);
-  color: #1a2740;
-  font-size: 1.22rem;
-  font-weight: 850;
-  clip-path: polygon(50% 0, 96% 12%, 93% 66%, 78% 84%, 50% 100%, 22% 84%, 7% 66%, 4% 12%);
-}
-.results-stats { display: grid; grid-template-columns: 1.25fr 1.15fr .8fr; }
-.results-stats > div { padding-left: clamp(12px, 2.5vw, 32px); border-left: 1px solid #b5c8ee30; }
-.results-stats dt { gap: 6px; color: #bacbe7; font-size: .82rem; }
-.results-stats svg { width: 16px; height: 16px; }
-.results-stats dd { margin-top: 6px; font-size: clamp(1.12rem, 2vw, 1.4rem); font-weight: 700; letter-spacing: -.03em; }
-.squad-scoreboard .results-stats > div:first-child dd { color: #74ebc1; }
+.squad-title { padding: var(--squad-pad); border-bottom: 1px solid #89b3ff26; overflow-wrap: anywhere; }
+.squad-title > span { display: block; text-transform: uppercase; font-size: .77rem; font-weight: 700; color: #b4cced; letter-spacing: .12em; margin-bottom: 5px; }
+.squad-title h2 { font-size: clamp(1.65rem,3.4vw,2.35rem); letter-spacing: -.04em; }
+.squad-title em { color: var(--accent-strong); font: italic 500 1.08em Georgia,serif; }
+.results-stats { display: grid; padding: var(--squad-pad); grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.results-stats > div { padding: 16px; border-radius: 14px; border: 1px solid #32496d; background: #0d1c35; }
+.results-stats dt { gap: 6px; color: #bacbe7; font-size: .85rem; }
+.results-stats svg { width: 17px; height: 17px; color: var(--accent-strong); }
+.results-stats dd { padding-top: 6px; font-size: clamp(1.12rem,2vw,1.4rem); font-weight: 700; letter-spacing: -.03em; }
+.results-stats > div:first-child dd { color: var(--accent-strong); }
+.squad-roles { padding: 0 var(--squad-pad) var(--squad-pad); }
+.squad-roles button span { opacity: .8; margin-left: 3px; }
+.squad-roles button:hover { border-color: #88b7f8; }
 .results-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .results-table th, .results-table td {
   padding: 14px 24px;
@@ -177,21 +151,17 @@ body:has(.results-main) { background-color: #020308; background-repeat: no-repea
 }
 .results-table .col-final { color: var(--accent-strong); font-weight: 700; }
 .player-number { display: inline-block; margin-right: 16px; color: #8298bb; font-size: .75rem; }
+.results-players .trade-marker { color: var(--accent-strong); font-weight: 750; white-space: nowrap; }
+.results-players .trade-legend { font-size: .83rem; padding: 12px var(--squad-pad); border-top: 1px solid var(--line); }
 .mobile-role { display: none; }
 .bid-summary { margin-top: 22px; }
-.bid-summary h2 { padding: 22px 24px 0; }
-.bid-summary .results-stats { padding: 18px 24px 22px; grid-template-columns: repeat(3, 1fr); }
-.bid-summary .results-stats > div:first-child { padding-left: 0; border: 0; }
-.bid-group { border-top: 1px solid var(--line); }
-.bid-group summary { padding: 16px 24px; font-weight: 650; cursor: pointer; font-size: .95rem; }
-.bid-group summary::marker, .bid-group summary span { color: var(--accent-strong); }
-.bid-group summary span { margin-left: 5px; }
+.bid-group { border-top: 1px solid #31496d; }
+.bid-group h3 { display: flex; gap: 8px; align-items: center; margin: 0; padding: 16px var(--squad-pad); font-size: 1.05rem; }
+.bid-group h3 span { background: #ffb44817; color: var(--accent-strong); padding: 4px 10px; border-radius: 14px; font-size: .8rem; }
 .results-note, .results-error { padding: 18px 24px; color: var(--muted); margin: 0; }
 .results-error { color: #ffbdbd; margin-bottom: 16px; }
 
 @media (max-width: 850px) {
-  .squad-scoreboard { grid-template-columns: 1fr; }
-  .squad-scoreboard .results-stats > div:first-child { border: 0; padding: 0; }
   .results-nav button { padding: 12px; gap: 9px; }
   .results-nav small { display: none; }
   .results-table th, .results-table td { padding: 12px 14px; }
@@ -200,6 +170,7 @@ body:has(.results-main) { background-color: #020308; background-repeat: no-repea
 @media (max-width: 620px) {
   .results-main { width: calc(100% - 24px); padding-top: 14px; }
   .results-heading { margin-bottom: 14px; }
+  .results-heading a { gap: 3px; font-size: .78rem; }
   .results-heading > div { flex-direction: column; gap: 3px; }
   .results-heading h1 { font-size: 1.02rem; }
   .results-heading > div > span { font-size: .7rem; padding: 2px 6px; }
@@ -209,18 +180,13 @@ body:has(.results-main) { background-color: #020308; background-repeat: no-repea
   .results-nav svg { width: 30px; height: 30px; padding: 5px; border-radius: 8px; }
   .results-team-chip { font-size: .78rem; padding: 7px 11px; }
   .results-teams-strip { gap: 6px; margin-bottom: 12px; }
-  .squad-scoreboard { padding: 16px 12px; gap: 16px; }
-  .squad-identity { gap: 9px; }
-  .squad-identity h2 { font-size: 1.2rem; }
-  .squad-identity > span { height: 42px; flex-basis: 40px; font-size: .95rem; }
-  .results-stats > div { padding-left: 8px; }
+  .results-stats { gap: 6px; padding: 12px 8px; }
+  .results-stats > div { padding: 11px 6px; overflow-wrap: anywhere; }
+  .squad-roles button { font-size: .78rem; padding: 8px 10px; }
   .results-stats dt { font-size: clamp(.63rem, 2.8vw, .78rem); }
   .results-stats dd { font-size: clamp(.86rem, 3.9vw, 1.1rem); }
   .results-table th, .results-table td { font-size: clamp(.73rem, 3.2vw, .88rem); padding: 12px 8px; }
   .results-table th:first-child { width: 41%; padding-left: 12px; }
   .results-table thead th { font-size: .62rem; letter-spacing: .035em; }
   .mobile-role { display: block; margin-top: 4px; color: var(--muted); font-weight: 450; font-size: .73rem; }
-  .bid-summary h2 { padding: 16px 12px 0; font-size: 1.03rem; }
-  .bid-summary .results-stats { padding: 14px 12px; }
-  .bid-group summary { padding: 14px 12px; font-size: .85rem; }
 }

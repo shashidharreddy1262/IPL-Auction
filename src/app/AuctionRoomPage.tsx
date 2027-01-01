@@ -32,7 +32,7 @@ function RoomEntry({ room, role, name }: { room: string; role: RoomRole; name: s
         <h1>{ended ? 'Auction ended' : 'Unable to join room'}</h1>
         <p role="alert">{error}</p>
         <Link className="entry-back" to={'/auction?room=' + room}>Back to room setup</Link>
-        {ended ? <Link className="entry-submit" to={'/results/' + room}>View results</Link>
+        {ended ? <Link className="entry-submit" to={'/leaderboard/' + room}>View leaderboard</Link>
           : <button className="entry-submit" onClick={() => setError('')}>Try again</button>}
       </section>
     </main>

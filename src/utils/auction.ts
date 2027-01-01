@@ -20,6 +20,15 @@ export function getNextBidIncrement(currentBidCr: number): number {
   return 0.25; // 25 lakhs
 }
 
+// Prices are stepped in whole lakhs. At a boundary, step down using the tier immediately below it.
+export function stepBasePrice(priceCr: number, direction: -1 | 1): number {
+  const lakhs = Math.round(priceCr * 100);
+  const tier = direction === 1 ? lakhs : lakhs - 1;
+  const step = Math.round(getNextBidIncrement(tier / 100) * 100);
+  const next = lakhs + direction * step;
+  return next > 0 ? next / 100 : priceCr;
+}
+
 export function getNextBid(currentBidCr: number | null, basePriceCr: number): number {
   // If no bid yet, the first bid IS the base price
   if (currentBidCr == null || currentBidCr < basePriceCr) return basePriceCr;

@@ -69,57 +69,9 @@
   padding: 16px 20px 24px;
 }
 
-.rules-modal-body section {
-  margin-bottom: 16px;
-}
-
-.rules-modal-body section:last-child {
-  margin-bottom: 0;
-}
-
-.rules-modal-body h3 {
-  margin: 0 0 8px;
-  font-size: 0.9rem;
-  color: var(--accent-blue-strong);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.rules-modal-body p,
-.rules-modal-body ul {
-  margin: 0 0 8px;
-  font-size: 0.85rem;
+.rules-modal-body > p {
   color: var(--text-muted);
-  line-height: 1.5;
-}
-
-.rules-modal-body ul {
-  padding-left: 20px;
-}
-
-.rules-modal-body li {
-  margin-bottom: 4px;
-}
-
-.rules-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.8rem;
-  margin: 8px 0;
-}
-
-.rules-table th,
-.rules-table td {
-  padding: 6px 10px;
-  text-align: left;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.rules-table th {
-  background: rgba(255, 159, 28, 0.15);
-  color: var(--text-main);
-}
-
-.rules-table td {
-  color: var(--text-muted);
+  font-size: .85rem;
+  line-height: 1.55;
+  margin: 16px 0 0;
 }

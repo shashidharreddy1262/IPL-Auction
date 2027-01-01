@@ -1,4 +1,4 @@
-.auction-header, .room-library h2, .account-rooms a {
+.auction-header, .room-library h2, .account-rooms > a {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -12,7 +12,7 @@
 .room-library h2 { justify-content: flex-start; gap: 9px; margin: 0 0 16px; font-size: 1.12rem; }
 .room-library h2 svg { color: var(--accent-strong); }
 .account-rooms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 286px), 1fr)); gap: 12px; }
-.account-rooms a {
+.account-rooms > a, .completed-room {
   text-decoration: none;
   color: var(--text-main);
   padding: 17px;
@@ -34,3 +34,6 @@
   .auction-header .account-identity span { font-size: .74rem; text-align: right; }
   .auction-header .account-identity button { padding: 8px; font-size: .8rem; }
 }
+
+.completed-room > div { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.completed-room a { color: var(--accent-strong); font-size: .83rem; text-underline-offset: 4px; }

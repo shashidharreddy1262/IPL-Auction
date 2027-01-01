@@ -1,0 +1,101 @@
+.trade-date-field { min-width: 0; }
+.trade-date-field input[type=hidden] { display: none; }
+.trade-setup .trade-date-field > button, .week-editor .trade-date-field > button {
+  display: flex;
+  align-items: center;
+  color: #e5efff;
+  border: 1px solid #486285;
+  width: 100%;
+  gap: 12px;
+  padding: 14px;
+  text-align: left;
+  border-radius: 14px;
+  background: linear-gradient(115deg, #192f55, #101e39);
+}
+.trade-setup .trade-date-field > button:hover { border-color: var(--accent-strong); }
+.trade-date-field svg { width: 22px; color: var(--accent-strong); flex: none; }
+.trade-date-field svg:last-child { margin-left: auto; width: 18px; }
+.trade-date-field small { color: #a7c3e9; display: block; margin-bottom: 4px; }
+.trade-calendar {
+  color-scheme: dark;
+  width: min(400px, 94vw);
+  max-width: none;
+  max-height: 94dvh;
+  border: 1px solid #476388;
+  border-radius: 20px;
+  background: linear-gradient(130deg, #192f53, #0a1931 76%);
+  padding: 0;
+  margin: auto;
+  box-shadow: 0 26px 84px #0008;
+  color: #eff5ff;
+  font-variant-numeric: tabular-nums;
+}
+.trade-calendar::backdrop { background: #030918cb; backdrop-filter: blur(4px); }
+.trade-calendar form { padding: clamp(14px, 4vw, 22px); }
+.trade-calendar :is(header, footer, .calendar-month, .calendar-time) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.trade-calendar h3 { font-size: 1.12rem; margin: 0; letter-spacing: -.02em; }
+.trade-calendar svg { width: 18px; }
+.trade-calendar button, .trade-calendar input {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 38px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 650;
+  color: inherit;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 0;
+}
+.trade-calendar button { cursor: pointer; }
+.trade-calendar button:enabled:hover { background-color: #253e66; }
+.trade-calendar button:disabled { cursor: default; opacity: .38; }
+.trade-calendar :is(input, button):focus-visible { outline: 2px solid #99c6ff; outline-offset: 1px; }
+.trade-calendar :is(header, .calendar-month) button { width: 38px; color: #bcd3f5; }
+.trade-calendar .calendar-month { border-top: 1px solid #8eb8ff26; padding-top: 10px; margin: 9px 0; }
+.trade-calendar .calendar-month strong { color: var(--accent-strong); }
+.trade-calendar .calendar-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
+.trade-calendar .calendar-grid > span { color: #9bb9dc; text-align: center; font-size: .78rem; font-weight: 650; margin-bottom: 5px; }
+.trade-calendar button[aria-current=date] { border-color: var(--accent-strong); color: var(--accent-strong); }
+.trade-calendar .calendar-time { border-top: 1px solid #8eb8ff26; padding-top: 15px; margin-top: 12px; }
+.trade-calendar .calendar-time input {
+  font-size: 1rem;
+  width: 43px;
+  min-width: 0;
+  border-color: #49668c;
+  text-align: center;
+  background: #08162d;
+}
+.trade-calendar .calendar-time button { padding: 0 7px; font-size: .8rem; }
+.trade-calendar .calendar-time button:first-child { color: var(--accent-strong); margin-right: auto; }
+.trade-calendar p { text-align: right; font-size: .82rem; color: #b7cfec; margin: 11px 0 18px; }
+.trade-calendar footer button { padding: 10px 22px; background: #1e3559; border-color: #395780; }
+.trade-calendar button:is([aria-pressed=true], [type=submit]) {
+  background: linear-gradient(115deg,#ff9f1c,#ffcd74);
+  color: #271705;
+  border-color: #ffd689;
+}
+@media (max-width: 370px) {
+  .trade-calendar .calendar-time { gap: 3px; }
+  .trade-calendar .calendar-time input { width: 35px; }
+  .trade-calendar .calendar-grid { gap: 2px; }
+}
+
+.week-editor .week-row .trade-date-field > button { gap: 8px; padding: 10px; min-height: 64px; }
+.week-editor .trade-date-field > button:enabled:hover { border-color: var(--accent-strong); }
+.week-editor .trade-date-field svg { width: 17px; }
+.week-editor .trade-date-field > button strong { color: #e5efff; }
+.week-editor .trade-date-field > button small { margin: 0 0 4px; font-size: .75rem; }
+@media (max-width: 910px) {
+  .week-editor .trade-date-field svg:last-child { display: none; }
+}
+@media (max-width: 460px) {
+  .week-editor .trade-date-field svg { display: none; }
+}

@@ -1,20 +1,23 @@
 import { useGoogleSession } from './googleSession';
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDaysIcon, ArrowsRightLeftIcon, StarIcon, TrophyIcon, UsersIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline';
+import { AdjustmentsHorizontalIcon, CalendarDaysIcon, ArrowsRightLeftIcon, StarIcon, TrophyIcon, UsersIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline';
 import type { Player, TeamWithPlayers } from '../types';
-import type { RoomRole } from './roomAccess';
+import type { RoomRole, ResultsView } from './roomAccess';
 import { useAuctionConnection, usePublicSquads } from './useAuctionConnection';
 import RoomControls, { type SquadLimits } from './RoomControls';
 import { IPL_SEASON } from './useFixtures';
 import FixturePanel from './FixturePanel';
 import WeeklyPicks from './WeeklyPicks';
+import FantasyRules from './FantasyRules';
 import TradingWindow from './TradingWindow';
 import PlayerManager from './PlayerManager';
+import type { League } from './leagues';
 import './SquadTools.css';
 
-export type ResultsView = 'squad' | 'picks' | 'trades' | 'leaderboard' | 'schedule' | 'management' | null;
-
 interface Props {
+  league: League;
+  management: boolean;
+  hasFixtures: boolean;
   ended: boolean;
   view: ResultsView;
   accessOpen: boolean;
@@ -25,6 +28,7 @@ interface Props {
 }
 
 interface SquadState extends SquadLimits {
+  league: League;
   auctionStatus: string;
   teams: TeamWithPlayers[];
   availablePlayers: Player[];
@@ -36,7 +40,7 @@ interface Seat {
   userName: string;
 }
 
-function ConnectedSquad({ roomId, view, accessOpen, seat, onSquads, onTeamJoined, onJoinFailed }: Omit<Props, 'onView' | 'ended'> & {
+function ConnectedSquad({ roomId, view, accessOpen, hasFixtures, seat, onSquads, onTeamJoined, onJoinFailed }: Omit<Props, 'onView' | 'ended' | 'management' | 'league'> & {
   seat: Seat;
   onJoinFailed: (reason: string) => void;
 }) {
@@ -59,7 +63,6 @@ function ConnectedSquad({ roomId, view, accessOpen, seat, onSquads, onTeamJoined
   }, [waiting, onJoinFailed]);
   if (!state) return <p role="status">{socket.connection} as {seat.userName}…</p>;
   const { teams, availablePlayers, unsoldPlayers } = state;
-  const season = availablePlayers.find(p => p.season)?.season ?? teams.flatMap(t => t.players).find(p => p.season)?.season;
   return (
     <>
       {accessOpen
@@ -70,15 +73,15 @@ function ConnectedSquad({ roomId, view, accessOpen, seat, onSquads, onTeamJoined
         </>}
       <div inert={socket.connection !== 'Connected'}>
         {view === 'picks' && (host
-          ? <PlayerManager socket={socket} teams={teams} pool={availablePlayers} unsold={unsoldPlayers} ended />
-          : <WeeklyPicks socket={socket} team={teams.find(t => t.id === socket.myTeamId)} season={season} />)}
-        {view === 'trades' && <TradingWindow socket={socket} host={host} teams={teams} limits={state} />}
+          ? <PlayerManager league={state.league} socket={socket} teams={teams} pool={availablePlayers} unsold={unsoldPlayers} ended />
+          : <WeeklyPicks league={state.league} hasFixtures={hasFixtures} socket={socket} team={teams.find(t => t.id === socket.myTeamId)} roomId={roomId} />)}
+        {view === 'trades' && <TradingWindow socket={socket} host={host} hasFixtures={hasFixtures} teams={teams} limits={state} />}
       </div>
     </>
   );
 }
 
-export default function SquadWorkspace({ roomId, ended, view, accessOpen, onView, onSquads, onTeamJoined }: Props) {
+export default function SquadWorkspace({ roomId, league, ended, view, management, hasFixtures, accessOpen, onView, onSquads, onTeamJoined }: Props) {
   const { profile } = useGoogleSession();
   const signedIn = Boolean(profile?.sessionKey);
   const linked = profile?.rooms.find(r => r.roomCode === roomId);
@@ -88,29 +91,26 @@ export default function SquadWorkspace({ roomId, ended, view, accessOpen, onView
 
   usePublicSquads(roomId, view === 'squad' && !(accessOpen && seat && !error), onSquads);
   const host = seat?.role === 'AUCTIONEER';
-  const management = view === 'management' || view === 'picks' || view === 'trades' || view === 'schedule';
   const sections = [
     { id: 'squad', title: host ? 'Squads' : 'My squad', detail: 'Players & auction bids', Icon: UsersIcon },
     {
       id: 'picks',
-      title: host ? 'Manage players' : 'Weekly picks',
-      detail: host ? 'Squad replacements' : 'Captain & vice-captain',
+      title: host ? 'Manage players' : 'Booster cards',
+      detail: host ? 'Squad replacements' : 'Weekly & single-use cards',
       Icon: host ? WrenchScrewdriverIcon : StarIcon,
     },
     { id: 'trades', title: 'Trading window', detail: 'Offers, votes & history', Icon: ArrowsRightLeftIcon },
     { id: 'leaderboard', title: 'Leaderboard', detail: 'Fantasy points & ranks', Icon: TrophyIcon },
-    { id: 'schedule', title: 'IPL ' + IPL_SEASON + ' schedule', detail: 'Matches, venues & times', Icon: CalendarDaysIcon },
+    { id: 'rules', title: 'Fantasy rules', detail: 'Defaults & room scoring', Icon: AdjustmentsHorizontalIcon },
+    { id: 'schedule', title: league + ' ' + IPL_SEASON + ' schedule', detail: host ? 'Matches & week dates' : 'Matches, venues & times', Icon: CalendarDaysIcon },
   ] as const;
 
   return (
     <>
-      <nav className="results-groups" aria-label="Room categories">
-        <button type="button" aria-pressed={!management} onClick={() => { if (management) onView(null); }}>Overview</button>
-        <button type="button" aria-pressed={management} onClick={() => { if (!management) onView('management'); }}>Team management</button>
-      </nav>
-      <nav className="results-nav" aria-label="Room sections">
+      {(!management || ended || hasFixtures) && <nav className="results-nav" aria-label="Room sections">
         {sections.filter(({ id }) => {
-          if (!ended && id !== 'squad' && id !== 'schedule') return false;
+          if (id === 'schedule' && !hasFixtures) return false;
+          if (!ended && id !== 'squad' && id !== 'schedule' && id !== 'rules') return false;
           return management === (id === 'picks' || id === 'trades' || id === 'schedule');
         }).map(({ id, title, detail, Icon }) => (
           <button type="button" key={id} aria-pressed={view === id} onClick={() => onView(id)}>
@@ -118,10 +118,11 @@ export default function SquadWorkspace({ roomId, ended, view, accessOpen, onView
             <span>{title}<small>{detail}</small></span>
           </button>
         ))}
-      </nav>
-      {view === 'schedule' && <FixturePanel />}
+      </nav>}
+      {view === 'rules' && <FantasyRules roomId={roomId} sessionKey={host ? profile?.sessionKey : null} />}
+      {view === 'schedule' && <FixturePanel league={league} roomId={roomId} sessionKey={host ? profile?.sessionKey : null} />}
       {needsSeat && (seat && !error ? (
-        <ConnectedSquad roomId={roomId} view={view} accessOpen={accessOpen} seat={seat} onSquads={onSquads}
+        <ConnectedSquad roomId={roomId} hasFixtures={hasFixtures} view={view} accessOpen={accessOpen} seat={seat} onSquads={onSquads}
           onTeamJoined={onTeamJoined} onJoinFailed={setError} />
       ) : (
         <section className="squad-tools">
