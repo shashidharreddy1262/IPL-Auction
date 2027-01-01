@@ -1,0 +1,36 @@
+.account-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin: 10px auto; font-size: .85rem; width: 100%; min-width: 0; }
+.account-bar .google-button { display: flex; justify-content: center; }
+.account-bar small { display: block; color: #b6c6e2; line-height: 1.4; text-align: center; font-size: .78rem; }
+.account-bar .account-identity {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-width: 0;
+  gap: 14px;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.account-identity button {
+  color: var(--accent-strong);
+  font: inherit;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  border-radius: 9px;
+  border: 1px solid #455a7b;
+  padding: 9px 14px;
+}
+.account-identity button:hover { background: #1c2d4d; }
+.account-bar p { color: #ffb8aa; }
+.account-bar .google-button { color-scheme: light; min-height: 40px; min-width: 0; }
+.account-bar [role="status"] { color: #c2d8f7; text-align: center; line-height: 40px; }
+.account-bar [role="alert"] { text-align: center; margin: 0; }
+.account-bar [role="alert"] button {
+  border: none;
+  background: transparent;
+  color: var(--accent-strong);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}

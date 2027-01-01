@@ -1,127 +1,47 @@
-.available-panel {
-  overflow: hidden;
-  min-height: 0;
+.desk-pool .desk-set .booster-choice {
+  min-height: 46px;
+  padding: 10px 13px;
+  font-size: .9rem;
+  gap: 9px;
+  background: #102342;
+  border-radius: 12px;
 }
-
-.available-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
+.desk-set .booster-choice svg { color: var(--accent-strong); }
+.desk-set .booster-choice small { flex: none; color: var(--desk-muted); margin-left: auto; }
+.desk-set .booster-choice .booster-chevron { margin-left: 0; }
+.desk-set .booster-menu { max-height: min(280px, 45dvh); }
+.desk-pool .player-card {
+  border: 1px solid #2a4367;
+  border-radius: 13px;
+  padding: 13px;
+  background: #0c1d38;
+  box-shadow: none;
 }
-
-.set-selector-in-panel {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.desk-pool .player-card:hover { border-color: #6087b9; transform: none; }
+.desk-pool .player-main { gap: 12px; align-items: center; }
+.desk-pool .player-left, .desk-pool .player-right { gap: 5px; justify-content: center; }
+.desk-pool .player-name { color: #f4f7ff; font-size: 1rem; font-weight: 690; letter-spacing: -.02em; }
+.desk-pool .player-franchise, .desk-pool .player-role, .desk-pool .player-meta, .desk-pool .player-price .label {
+  font-size: .78rem;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--desk-muted);
 }
-
-.set-selector-in-panel .set-selector-label {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
+.desk-pool .player-franchise { color: #bed8f9; }
+.desk-pool .player-right { max-width: 49%; min-width: 0; }
+.desk-pool .player-price { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.desk-pool .player-price .value { font-size: .9rem; font-weight: 700; color: var(--accent-strong); }
+.desk-pool .player-right .player-action-button {
+  margin: 2px 0 0;
+  padding: 8px 12px;
+  min-height: 35px;
+  background: var(--desk-gold);
+  font-size: .8rem;
+  border-radius: 10px;
+  border: 1px solid #ffd689;
+  color: #281703;
+  font-weight: 700;
+  white-space: normal;
 }
-
-.set-selector-dropdown-wrap {
-  position: relative;
-}
-
-.set-selector-trigger {
-  padding: 6px 10px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(10, 18, 40, 0.95);
-  color: var(--text-main);
-  font-size: 0.8rem;
-  cursor: pointer;
-  text-align: left;
-  min-width: 180px;
-}
-
-.set-selector-trigger:hover {
-  border-color: rgba(255, 255, 255, 0.35);
-}
-
-.set-selector-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-}
-
-.set-selector-list {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  margin-top: 4px;
-  min-width: 100%;
-  max-height: 200px;
-  overflow-y: auto;
-  overflow-x: hidden;
-  background: #0c1224;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  z-index: 2;
-  padding: 4px;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.set-selector-list::-webkit-scrollbar {
-  display: none;
-}
-
-.set-selector-item {
-  display: block;
-  width: 100%;
-  padding: 8px 10px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-main);
-  font-size: 0.8rem;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 0.15s;
-}
-
-.set-selector-item:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.empty-state--idle {
-  padding: 16px 8px;
-  text-align: center;
-}
-
-.available-body {
-  flex: 1;
-  min-height: 0;
-}
-
-.available-list {
-  margin-top: 4px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: 360px;
-  overflow-y: auto;
-  padding-right: 4px;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.available-list::-webkit-scrollbar {
-  display: none;
-}
-
-.empty-state {
-  margin-top: 12px;
-  font-size: 0.85rem;
-  color: var(--text-muted);
-}
-
+.desk-pool .player-action-button:enabled:hover { filter: brightness(1.1); }
+.desk-pool .player-right .player-action-button:disabled { color: #acbfdd; border-color: #415778; background: #203856; }

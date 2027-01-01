@@ -1,0 +1,99 @@
+.league-showcase { margin-bottom: 24px; }
+.league-showcase .demo-title i { background: var(--accent-strong); box-shadow: 0 0 10px #ffbf69a0; }
+.league-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 18px 22px;
+}
+.league-option {
+  --tint: #3289ff;
+  --light: #86caff;
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2.2vw, 28px);
+  padding: 16px clamp(16px, 2vw, 24px);
+  border: 1px solid #425678;
+  border-radius: 14px;
+  text-align: left;
+  color: var(--text-main);
+  background: radial-gradient(ellipse 47% 130% at 12% 100%, color-mix(in srgb, var(--tint) 28%, transparent), transparent),
+    linear-gradient(115deg, #192f55, #0e1b34);
+}
+.league-option.league-WPL {
+  --tint: #9860fa;
+  --light: #c7adff;
+}
+.league-option:hover { border-color: var(--light); }
+.league-option[aria-pressed=true] { border-color: var(--accent-strong); }
+.league-check {
+  display: grid;
+  place-items: center;
+  align-self: flex-start;
+  margin-left: auto;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid #6882aa;
+  border-radius: 50%;
+}
+.league-option[aria-pressed=true] .league-check {
+  color: #101d36;
+  border-color: transparent;
+  background: var(--accent-strong);
+}
+.league-check svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.5; }
+.league-shirts {
+  flex: none;
+  width: clamp(76px, 9vw, 108px);
+  transform: rotate(-7deg);
+  filter: drop-shadow(0 10px 9px #050f246b);
+}
+.league-shirts .demo-jersey {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.league-lineup { display: grid; gap: 8px; }
+.league-lineup strong { font-size: clamp(1.06rem, 1.8vw, 1.35rem); letter-spacing: -.025em; margin-bottom: 4px; }
+.league-lineup span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: clamp(.85rem, 1.4vw, .98rem);
+  font-weight: 570;
+  color: #b8c8df;
+}
+.league-lineup span::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.league-lineup .highlighted { color: var(--light); }
+@media (prefers-reduced-motion: no-preference) {
+  .league-shirts .demo-jersey { animation: league-shirt .35s ease-out; }
+  .league-lineup span { transition: color .3s, transform .3s; }
+  .league-lineup .highlighted { transform: translateX(4px); }
+  @keyframes league-shirt {
+    from { opacity: .45; transform: translateY(6px) rotate(6deg); }
+  }
+}
+
+@media (max-width: 820px) {
+  .league-options { padding: 12px; gap: 10px; }
+  .league-option { padding: 12px; gap: 12px; }
+  .league-lineup { gap: 5px; }
+}
+@media (max-width: 700px) {
+  .league-options { grid-template-columns: 1fr; }
+  .league-lineup strong { margin-bottom: 2px; }
+}
+@media (max-width: 430px) {
+  .league-showcase .demo-title span { display: none; }
+  .league-shirts { width: 21%; }
+  .league-option { position: relative; }
+  .league-check { position: absolute; top: 12px; right: 12px; width: 17px; height: 17px; }
+  .league-lineup strong { padding-right: 20px; }
+}

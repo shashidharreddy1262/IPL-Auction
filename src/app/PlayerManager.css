@@ -1,0 +1,144 @@
+.player-manager { color-scheme: dark; overflow-wrap: anywhere; }
+.manager-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border: 1px solid #405a84;
+  border-radius: 12px;
+  color: #c0d6f4;
+  font-size: .9rem;
+  font-weight: 600;
+}
+.manager-count svg, .manager-pickers .booster-choice > svg:first-child {
+  flex: none;
+  width: 22px;
+  color: var(--accent-strong);
+}
+.manager-pickers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+  align-items: start;
+}
+.manager-pickers .booster-menu { position: static; margin-top: 7px; }
+.player-manager fieldset { border: none; margin: var(--pad) 0 0; min-width: 0; padding: 0 var(--pad) var(--pad); }
+.player-manager legend { padding: 0; font-size: 1.08rem; font-weight: 700; }
+.player-manager fieldset > small { color: #acbfdc; line-height: 1.5; }
+.player-manager .squad-fields {
+  --field-height: 48px;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  align-items: start;
+}
+.player-manager .squad-fields > label:not(.squad-check), .manager-select, .base-price-field {
+  display: grid;
+  gap: 7px;
+  line-height: 1.35;
+  min-width: 0;
+}
+.player-manager .squad-fields label, .manager-select > span, .manager-pickers label {
+  color: #bfd5f5;
+  font-weight: 600;
+  font-size: .86rem;
+  min-width: 0;
+}
+.player-manager .squad-fields input:not([type=checkbox]), .player-manager .squad-fields select, .manager-pickers input {
+  background: #0b1932;
+  border: 1px solid #425f88;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-top: 7px;
+  font: inherit;
+  font-weight: 500;
+  color: #f1f6ff;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+}
+.player-manager :is(input, select):focus-visible { outline: 2px solid #8dbdfb; outline-offset: 2px; }
+.player-manager .squad-check input { accent-color: var(--accent-strong); width: 17px; height: 17px; }
+.manager-review { padding: var(--pad); border-top: 1px solid #89b3ff26; }
+.manager-dialog {
+  width: min(92vw, 460px);
+  padding: clamp(18px, 4vw, 28px);
+  background: linear-gradient(135deg,#182e52,#0d1b35);
+  border: 1px solid #476288;
+  border-radius: 20px;
+  box-shadow: 0 24px 90px #0008;
+  color: #f1f6ff;
+}
+.manager-dialog::backdrop { background: #020916ce; }
+.manager-dialog h3 { font-size: 1.32rem; margin: 0 0 5px; }
+.manager-summary {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px 20px;
+  padding: 16px;
+  background: #0b1932;
+  border-radius: 13px;
+  margin: 16px 0;
+}
+.manager-summary span { color: var(--accent-strong); }
+.manager-dialog .booster-save { margin-top: 20px; flex-wrap: wrap; }
+.manager-dialog .booster-save button:first-child { background: #203557; color: #fff; border: 1px solid #486285; }
+@media (max-width: 800px) {
+  .player-manager .squad-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 600px) {
+  .player-manager .squad-fields, .manager-pickers { grid-template-columns: 1fr; }
+  .manager-count { align-self: start; }
+  .player-manager .squad-fields input:not([type=checkbox]), .player-manager .squad-fields select, .manager-pickers input { font-size: 1rem; }
+}
+
+.player-manager .squad-fields > label input:not([type=checkbox]), .manager-select .booster-choice {
+  margin: 0;
+  height: var(--field-height);
+  min-height: var(--field-height);
+  border-radius: 12px;
+  padding: 0 14px;
+  font-size: .94rem;
+  box-sizing: border-box;
+}
+.manager-select .booster-choice { background: #0b1932; gap: 9px; }
+.price-stepper {
+  display: grid;
+  grid-template-columns: 42px minmax(0,1fr) 42px;
+  align-items: center;
+  border: 1px solid #425f88;
+  background: #0b1932;
+  height: var(--field-height, 46px);
+  border-radius: 12px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+.price-stepper button {
+  display: grid;
+  place-items: center;
+  background: #1d365b;
+  color: var(--accent-strong);
+  border: 0;
+  margin: 4px;
+  height: 34px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.price-stepper button:enabled:hover { background: #2c4975; }
+.price-stepper button:disabled { opacity: .4; cursor: default; }
+.price-stepper svg { width: 18px; }
+.squad-fields .base-price-field .price-stepper input:not([type=checkbox]) {
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  height: 34px;
+  background: transparent;
+  border: none;
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.player-manager .squad-fields .booster-description strong { font-size: .92rem; }
+.player-manager .squad-fields .booster-menu { position: static; margin-top: 7px; }
+.player-manager .squad-fields .booster-choice img { object-fit: contain; }
+.player-manager .squad-fields .squad-check { align-self: center; }

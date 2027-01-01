@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { ArrowPathIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import './UnsoldPlayersPanel.css';
 import type { Player } from '../../types';
 import PlayerCard from '../PlayerCard/PlayerCard';
@@ -37,59 +38,39 @@ const UnsoldPlayersPanel: React.FC<UnsoldPlayersPanelProps> = ({
   const showUnsoldList = auctionStarted && players.length > 0;
 
   return (
-    <section className="panel-card unsold-panel">
-      <div className="panel-header">
-        <h2 className="panel-title">Unsold Players</h2>
-        {auctionStarted && <span className="panel-count">{players.length}</span>}
-      </div>
+    <section className="desk-pool-content" aria-label="Unsold players">
       {showUnsoldList && (
-        <>
-          <input
-            type="text"
-            className="unsold-search"
-            placeholder="Search name, team, role..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+        <div className="pool-tools">
+          <label className="desk-search">
+            <MagnifyingGlassIcon aria-hidden="true" />
+            <input type="search" aria-label="Search unsold players" placeholder="Search unsold players"
+              value={search} onChange={event => setSearch(event.target.value)} />
+          </label>
           {isAuctioneer && (
-            <div className="unsold-actions">
-              <button type="button" className="unsold-reauction-btn" onClick={onReAuctionAll} disabled={toastVisible}>
-                Re-auction all ({players.length})
-              </button>
-            </div>
+            <button type="button" className="desk-button" onClick={onReAuctionAll} disabled={toastVisible}>
+              <ArrowPathIcon aria-hidden="true" /> Re-auction all ({players.length})
+            </button>
           )}
-        </>
+        </div>
       )}
-      <div className="unsold-body">
-        {!auctionStarted ? (
-          <div className="empty-state">Start the auction to see unsold players here.</div>
-        ) : players.length === 0 ? (
-          <div className="empty-state">No unsold players yet.</div>
-        ) : filtered.length === 0 ? (
-          <div className="empty-state">No players match your search.</div>
-        ) : (
-          <div className="unsold-list">
-            {filtered.map((player) => (
-              <div key={player.id} className="unsold-player-row">
-                <PlayerCard player={player} />
-                {isAuctioneer && (
-                  <button
-                    type="button"
-                    className="unsold-add-back-btn"
-                    onClick={() => onAddBackToPool(player.id)}
-                    disabled={toastVisible}
-                  >
-                    Add back to pool
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+      <div className="desk-list-scroll" role="region" aria-label="Unsold player list" tabIndex={0}>
+        {!showUnsoldList ? <div className="desk-empty">
+          <ArrowPathIcon aria-hidden="true" /><strong>No unsold players yet</strong>
+          Players who receive no bids will appear here for re-auction.
+        </div> : !filtered.length ? <div className="desk-empty">No players match your search.</div>
+          : filtered.map(player => (
+            <PlayerCard
+              key={player.id}
+              player={player}
+              actionLabel={isAuctioneer ? 'Add back to pool' : undefined}
+              onClick={isAuctioneer ? () => onAddBackToPool(player.id) : undefined}
+              disabled={toastVisible}
+              allowDrag={false}
+            />
+          ))}
       </div>
     </section>
   );
 };
 
 export default UnsoldPlayersPanel;
-

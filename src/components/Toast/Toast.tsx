@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { CheckBadgeIcon, MinusCircleIcon } from '@heroicons/react/24/outline';
 import './Toast.css';
 import { formatPriceCr } from '../../utils/auction';
 
@@ -13,16 +14,12 @@ export interface ToastData {
 
 interface ToastProps {
   data: ToastData;
-  soldImageUrl?: string;
-  unsoldImageUrl?: string;
   onDismiss: () => void;
   duration?: number;
 }
 
 const Toast: React.FC<ToastProps> = ({
   data,
-  soldImageUrl,
-  unsoldImageUrl,
   onDismiss,
   duration = 2000,
 }) => {
@@ -31,33 +28,24 @@ const Toast: React.FC<ToastProps> = ({
     return () => clearTimeout(t);
   }, [onDismiss, duration]);
 
+  const sold = data.type === 'sold';
+  const Icon = sold ? CheckBadgeIcon : MinusCircleIcon;
   return (
-    <div className={`toast toast--inline toast--${data.type}`} role="alert">
-      {data.type === 'sold' && soldImageUrl && (
-        <img src={soldImageUrl} alt="" className="toast-icon" />
-      )}
-      {data.type === 'unsold' && unsoldImageUrl && (
-        <img src={unsoldImageUrl} alt="" className="toast-icon" />
-      )}
-      <div className="toast-content">
-        {data.type === 'sold' && (
-          <>
-            <span className="toast-player">{data.playerName}</span>
-            {data.teamName != null && (
-              <span className="toast-detail">Sold to {data.teamName}</span>
-            )}
-            {data.priceCr != null && (
-              <span className="toast-price">{formatPriceCr(data.priceCr)}</span>
-            )}
-          </>
-        )}
-        {data.type === 'unsold' && (
-          <>
-            <span className="toast-heading">UNSOLD</span>
-            <span className="toast-detail">No bids received</span>
-          </>
-        )}
+    <div className={'auction-result auction-result--' + data.type} role="alert" aria-atomic="true">
+      <span className="result-icon"><Icon aria-hidden="true" /></span>
+      <div className="result-player">
+        <span className="result-label">{sold ? 'Sold' : 'Unsold'}</span>
+        <strong>{data.playerName}</strong>
+        <span className="result-detail">
+          {sold ? (data.teamName && <>Sold to <b>{data.teamName}</b></>) : 'No bids received'}
+        </span>
       </div>
+      {sold && data.priceCr != null && (
+        <div className="result-amount">
+          <span className="result-label">Winning bid</span>
+          <strong>{formatPriceCr(data.priceCr)}</strong>
+        </div>
+      )}
     </div>
   );
 };

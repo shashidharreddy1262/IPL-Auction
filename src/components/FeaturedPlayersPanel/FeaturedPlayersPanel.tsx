@@ -37,6 +37,9 @@ function normalizePlayerFromApi(player: PlayerFromApi): Player {
     country: String(player.country ?? ''),
     basePriceCr,
     status: 'available',
+    season: player.season,
+    contractPriceCr: player.contractPriceCr,
+    setContains: player.setContains ?? player.set_contains,
     setId:
       explicitSetId === 'reauction'
         ? 'reauction'
@@ -48,7 +51,8 @@ function normalizePlayerFromApi(player: PlayerFromApi): Player {
   };
 }
 
-const FeaturedPlayersPanel = () => {
+const FeaturedPlayersPanel = ({ onSeason }: { onSeason: (season?: number) => void }) => {
+  const [setId, setSetId] = useState('');
   const [players, setPlayers] = useState<Player[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -63,7 +67,9 @@ const FeaturedPlayersPanel = () => {
         if (!response.ok) return;
         const data = (await response.json()) as PlayerFromApi[];
         if (!cancelled) {
-          setPlayers(Array.isArray(data) ? data.map((player) => normalizePlayerFromApi(player)) : []);
+          const list = Array.isArray(data) ? data.map(normalizePlayerFromApi) : [];
+          setPlayers(list);
+          onSeason(list[0]?.season);
         }
       } catch {
         if (!cancelled) {
@@ -78,10 +84,13 @@ const FeaturedPlayersPanel = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [onSeason]);
+
+  const sets = useMemo(() => [...new Map(players.map(p => [p.setId, p.setContains]))], [players]);
 
   const filteredPlayers = useMemo(() => {
     return players.filter((p) => {
+      if (setId && p.setId !== setId) return false;
       if (search.trim()) {
         const q = search.trim().toLowerCase();
         const haystack = `${p.name} ${p.country} ${p.franchise} ${p.role}`.toLowerCase();
@@ -89,7 +98,7 @@ const FeaturedPlayersPanel = () => {
       }
       return true;
     });
-  }, [players, search]);
+  }, [players, search, setId]);
 
   return (
     <section className="panel-card landing-featured-panel available-panel">
@@ -102,6 +111,15 @@ const FeaturedPlayersPanel = () => {
       </div>
 
       <div className="landing-featured-filters">
+        {sets.length > 1 && (
+          <select className="landing-featured-select" aria-label="Filter players by set"
+            value={setId} onChange={event => setSetId(event.target.value)}>
+            <option value="">All {sets.length} sets</option>
+            {sets.map(([id, name]) => (
+              <option key={id} value={id}>{id.replace(/^set_?/, 'Set ')}{name && ' – ' + name}</option>
+            ))}
+          </select>
+        )}
         <input
           type="text"
           className="unsold-search landing-featured-filter-input"

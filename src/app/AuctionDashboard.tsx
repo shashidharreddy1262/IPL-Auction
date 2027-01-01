@@ -1,24 +1,27 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import '../setupGlobals';
-import { Client } from '@stomp/stompjs';
-import type { IMessage } from '@stomp/stompjs';
-import SockJS from 'sockjs-client';
-import { DocumentDuplicateIcon, ShareIcon } from '@heroicons/react/24/outline';
+import { setNumberOf } from './auctionSets';
+import { wplTeamLogos } from '../data/teamLogos';
+import type { League } from './leagues';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
+import RoomLeavePrompt from './RoomLeavePrompt';
+import RoomControls, { type AuctionStatus } from './RoomControls';
+import { useAuctionConnection } from './useAuctionConnection';
+import { ArrowLeftIcon, CheckIcon, DocumentDuplicateIcon, ShareIcon, UserCircleIcon, UserGroupIcon } from '@heroicons/react/24/outline';
 
 import { initialTeams, TEAM_BUDGET_CR, CUSTOM_TEAM_COLORS } from '../data/teams';
-import { auctionSets, selectedSetIdToPlayerSetId } from '../data/sets';
+import { auctionSets } from '../data/sets';
 import type { Player, PlayerFromApi, TeamWithPlayers } from '../types';
 
-import { canTeamBidForPlayer, getNextBid, MAX_PLAYERS_PER_TEAM } from '../utils/auction';
+import { getNextBid, MAX_PLAYERS_PER_TEAM } from '../utils/auction';
 
 import AvailablePlayersPanel from '../components/AvailablePlayersPanel/AvailablePlayersPanel';
 import AuctionPanel from '../components/AuctionPanel/AuctionPanel';
 import UnsoldPlayersPanel from '../components/UnsoldPlayersPanel/UnsoldPlayersPanel';
 import TeamsPanel from '../components/TeamsPanel/TeamsPanel';
-import RulesModal from '../components/RulesModal/RulesModal';
+import './BoosterDeck.css';
+import './AuctionDashboard.css';
 import type { ToastData } from '../components/Toast/Toast';
-import { headerFooterAssets, headerTeamLogosLeft, headerTeamLogosRight } from '../data/headerFooterLogos';
-import { buildApiUrl } from '../config/api';
+import { headerTeamLogosLeft, headerTeamLogosRight } from '../data/headerFooterLogos';
 
 const TEAM_DEFAULTS_BY_KEY: Record<string, TeamWithPlayers> = initialTeams.reduce(
   (acc, team) => {
@@ -40,17 +43,8 @@ function normalizeRole(role: string | undefined): Player['role'] {
   return 'Batsman';
 }
 
-/** Normalize a player from /api/players (DB columns) to frontend Player. Supports camelCase (setNumber, setContains, basePriceCr) and snake_case. */
 function normalizePlayerFromApi(p: PlayerFromApi): Player {
-  const explicitSetId = p.setId != null ? String(p.setId) : null;
-  const setNumber = p.set_number ?? p.setNumber;
-  // If backend explicitly marks the player as "reauction", always honour that – don't let setNumber override it
-  const setId =
-    explicitSetId === 'reauction'
-      ? 'reauction'
-      : setNumber != null && Number.isFinite(setNumber)
-        ? `set_${setNumber}`
-        : (explicitSetId ?? 'set_1');
+  const setId = p.setId === 'reauction' ? 'reauction' : `set_${setNumberOf(p)}`;
   const basePriceCr =
     typeof p.base_price_cr === 'number' && Number.isFinite(p.base_price_cr)
       ? p.base_price_cr
@@ -65,6 +59,9 @@ function normalizePlayerFromApi(p: PlayerFromApi): Player {
     basePriceCr,
     status: 'available',
     setId,
+    season: p.season,
+    contractPriceCr: p.contractPriceCr,
+    setContains: p.setContains ?? p.set_contains ?? '',
     franchise: p.franchise != null ? String(p.franchise) : undefined,
     capped: p.capped === 1 || p.capped === true,
   };
@@ -74,16 +71,15 @@ function normalizePlayerFromApi(p: PlayerFromApi): Player {
 function buildSetsFromApiPlayers(apiPlayers: PlayerFromApi[]): { id: string; name: string }[] {
   const bySetNumber = new Map<number, string>();
   for (const p of apiPlayers) {
-    const n = p.set_number ?? (p as { setNumber?: number }).setNumber;
-    const label = (p.set_contains ?? (p as { setContains?: string }).setContains ?? '').trim();
-    if (n != null && Number.isFinite(n) && !bySetNumber.has(n)) {
-      bySetNumber.set(n, label || `Set ${n}`);
-    }
+    if (p.setId === 'reauction') continue;
+    const n = setNumberOf(p);
+    const label = (p.set_contains ?? p.setContains ?? '').trim();
+    if (!bySetNumber.get(n)) bySetNumber.set(n, label);
   }
   const setIds = Array.from(bySetNumber.keys()).sort((a, b) => a - b);
   const sets = setIds.map((n) => ({
     id: `set_${n}`,
-    name: `Set ${n} – ${bySetNumber.get(n) ?? n}`,
+    name: bySetNumber.get(n) ? `Set ${n} – ${bySetNumber.get(n)}` : `Set ${n}`,
   }));
   sets.push({ id: 'reauction', name: 'Re-auction (Unsold)' });
   return sets;
@@ -93,60 +89,50 @@ interface AuctionDashboardProps {
   roomId: string;
   role: 'AUCTIONEER' | 'PARTICIPANT';
   userName: string;
+  email?: string;
+  onJoinFailed: (message: string, code?: string) => void;
 }
 
-function AuctionDashboard({ roomId, role, userName }: AuctionDashboardProps) {
+function AuctionDashboard({ roomId, role, userName, email, onJoinFailed }: AuctionDashboardProps) {
   const [availablePlayers, setAvailablePlayers] = useState<Player[]>([]);
-  const [playersLoaded, setPlayersLoaded] = useState(false);
+  const [league, setLeague] = useState<League>('IPL');
+  const [season, setSeason] = useState<number>();
+  const [limits, setLimits] = useState({ minPlayersPerTeam: 20, maxPlayersPerTeam: 25 });
+  const [participantCount, setParticipantCount] = useState<number | null>(null);
   const [roomStateLoaded, setRoomStateLoaded] = useState(false);
   const [unsoldPlayers, setUnsoldPlayers] = useState<Player[]>([]);
   // Start with no teams; they will be loaded from backend state to avoid flashing default 10 teams on refresh
   const [teams, setTeams] = useState<TeamWithPlayers[]>([]);
-  /** Sets for Available Players dropdown: built from DB set_number + set_contains when players are loaded */
+  /** Build set labels from the restored room rather than the global player catalog. */
   const [auctionSetsFromData, setAuctionSetsFromData] = useState<{ id: string; name: string }[]>(() => [
     ...auctionSets,
   ]);
   const [selectedSetId, setSelectedSetId] = useState<string>(auctionSets[0]?.id ?? '');
-  const [showRules, setShowRules] = useState(false);
+  const [poolView, setPoolView] = useState<'available' | 'unsold'>('available');
+  const [copyState, setCopyState] = useState<'ready' | 'copied' | 'failed'>('ready');
   const [toast, setToast] = useState<ToastData | null>(null);
-  const [connectionError, setConnectionError] = useState<string | null>(null);
-  const [auctionStarted, setAuctionStarted] = useState(false);
+  const [status, setStatus] = useState<AuctionStatus>('NOT_STARTED');
+  const auctionStarted = status !== 'NOT_STARTED';
 
   const [currentPlayer, setCurrentPlayer] = useState<Player | null>(null);
   const [currentBidCr, setCurrentBidCr] = useState<number | null>(null);
   const [currentBidTeamId, setCurrentBidTeamId] = useState<string | null>(null);
-  const [selectedSellTeamId, setSelectedSellTeamId] = useState<string>('');
-  const stompClientRef = useRef<Client | null>(null);
-  const [isStompConnected, setIsStompConnected] = useState(false);
-  /** Players loaded from /api/players; used when room state has empty availablePlayers so we don't overwrite */
-  const playersFromApiRef = useRef<Player[]>([]);
-  /** Latest availablePlayers for optimistic "Send to Auction" so we can find the player when clicking */
-  const availablePlayersRef = useRef<Player[]>([]);
-  /** Tracks playerIds that the auctioneer added back to pool – ensures setId:"reauction" survives backend state replace */
-  const reauctionIdsRef = useRef<Set<string>>(new Set());
-  /** When participant places a bid, avoid overwriting with stale null from poll/state for a short window */
-  const pendingBidRef = useRef<{ bidAmount: number; teamId: string; at: number } | null>(null);
+  const initialized = useRef(false);
   /** Track previous live player/current bid state so sold/unsold toasts can be shown from shared backend state */
   const currentPlayerRef = useRef<Player | null>(null);
-  const currentBidCrRef = useRef<number | null>(null);
-  const currentBidTeamIdRef = useRef<string | null>(null);
   const lastResolvedToastPlayerIdRef = useRef<string | null>(null);
-  const [myTeamId, setMyTeamId] = useState<string | null>(null);
-
-  availablePlayersRef.current = availablePlayers;
-  currentPlayerRef.current = currentPlayer;
-  currentBidCrRef.current = currentBidCr;
-  currentBidTeamIdRef.current = currentBidTeamId;
-
-  type BackendAuctionStatus = 'NOT_STARTED' | 'RUNNING' | 'ENDED';
 
   interface BackendAuctionState {
     roomId?: string;
-    auctionStatus: BackendAuctionStatus;
+    league: League;
+    participantCount?: number | null;
+    minPlayersPerTeam: number;
+    maxPlayersPerTeam: number;
+    auctionStatus: AuctionStatus;
     currentPlayer?: Player | null;
     currentBid?: number | string | null;
     current_bid?: number | string | null;
-    highestBidderTeamId?: string | null;
+    highestBidderTeamId?: string | number | null;
     highest_bidder_team_id?: string | null;
     availablePlayers?: Player[];
     unsoldPlayers?: Player[];
@@ -155,18 +141,26 @@ function AuctionDashboard({ roomId, role, userName }: AuctionDashboardProps) {
 
   const applyBackendState = useCallback(
     (state: BackendAuctionState) => {
+      setLeague(state.league ?? 'IPL');
       const rawAvailable = state.availablePlayers ?? [];
-      // Normalize if backend sent API shape (setNumber/setContains) instead of frontend Player shape
-      const nextAvailable =
-        rawAvailable.length > 0 && (rawAvailable[0] as PlayerFromApi).setNumber != null
-          ? (rawAvailable as PlayerFromApi[]).map((p) => normalizePlayerFromApi(p))
-          : rawAvailable as Player[];
+      const nextAvailable = rawAvailable.map(normalizePlayerFromApi);
+      if (!initialized.current || state.auctionStatus === 'NOT_STARTED') {
+        initialized.current = true;
+        const pool = [...rawAvailable, ...(state.unsoldPlayers ?? []), ...(state.currentPlayer ? [state.currentPlayer] : [])];
+        const list = buildSetsFromApiPlayers(pool);
+        const year = pool.find(p => p.season)?.season ?? state.teams?.flatMap(t => t.players).find(p => p.season)?.season;
+        if (year) setSeason(year);
+        setAuctionSetsFromData(list);
+        const remaining = new Set(nextAvailable.map(player => player.setId));
+        const first = list.find(set => remaining.has(set.id));
+        setSelectedSetId(first?.id ?? nextAvailable[0]?.setId ?? auctionSets[0].id);
+      }
       const nextUnsold = state.unsoldPlayers ?? [];
       const rawTeams = state.teams ?? [];
 
       const nextTeams: TeamWithPlayers[] = rawTeams.map((team, index) => {
         const rawNameKey = team.name?.trim().toLowerCase();
-        const rawShortKey = (team as any).shortName?.trim?.().toLowerCase?.();
+        const rawShortKey = team.shortName?.trim?.().toLowerCase?.();
         const defaults =
           (rawNameKey && TEAM_DEFAULTS_BY_KEY[rawNameKey]) ||
           (rawShortKey && TEAM_DEFAULTS_BY_KEY[rawShortKey]) ||
@@ -199,6 +193,7 @@ function AuctionDashboard({ roomId, role, userName }: AuctionDashboardProps) {
         return {
           ...defaults,
           ...team,
+          id: String(team.id),
           budgetCr,
           maxPlayers,
           primaryColor,
@@ -206,60 +201,24 @@ function AuctionDashboard({ roomId, role, userName }: AuctionDashboardProps) {
         };
       });
 
-      // Full replace from backend: one source of truth. If backend doesn't preserve setId:"reauction",
-      // restore it from the local ref so players added back to pool stay in the Re-auction set.
-      const knownReauctionIds = reauctionIdsRef.current;
-      const mergedAvailable =
-        knownReauctionIds.size > 0
-          ? nextAvailable.map((p) =>
-              knownReauctionIds.has(p.id) && p.setId !== 'reauction' ? { ...p, setId: 'reauction' } : p
-            )
-          : nextAvailable;
       const previousPlayer = currentPlayerRef.current;
       const nextCurrentPlayer = state.currentPlayer ?? null;
       if (nextCurrentPlayer) {
         lastResolvedToastPlayerIdRef.current = null;
       }
-      setAvailablePlayers(mergedAvailable);
-      setUnsoldPlayers(state.auctionStatus === 'ENDED' ? [] : nextUnsold);
+      setAvailablePlayers(nextAvailable);
+      setUnsoldPlayers(nextUnsold);
       setTeams(nextTeams);
+      currentPlayerRef.current = nextCurrentPlayer;
       setCurrentPlayer(nextCurrentPlayer);
-      const rawBid = state.currentBid ?? (state as any).current_bid ?? null;
-      const bidFromState =
-        rawBid != null && rawBid !== ''
-          ? (typeof rawBid === 'number' ? rawBid : Number(rawBid))
-          : null;
-      const bidderIdFromState =
-        state.highestBidderTeamId ?? (state as any).highest_bidder_team_id ?? null;
-      const bidderIdStr =
-        bidderIdFromState != null && bidderIdFromState !== ''
-          ? String(bidderIdFromState)
-          : null;
-      const pending = pendingBidRef.current;
-      const isRecentPendingBid =
-        role === 'PARTICIPANT' && pending && Date.now() - pending.at < 5000;
-
-      // Only overwrite bidder when backend actually sends one. When backend sends currentBid (e.g. base 2.0) but
-      // highestBidderTeamId null (not processed yet), keep participant's optimistic bidder so "You are leading" sticks.
-      if (bidderIdStr != null) {
-        pendingBidRef.current = null;
-        setCurrentBidTeamId(bidderIdStr);
-        setCurrentBidCr(
-          bidFromState != null && Number.isFinite(bidFromState) ? bidFromState : null
-        );
-      } else if (isRecentPendingBid && pending) {
-        setCurrentBidTeamId(String(pending.teamId));
-        setCurrentBidCr(pending.bidAmount);
-      } else {
-        setCurrentBidTeamId(null);
-        setCurrentBidCr(
-          bidFromState != null && Number.isFinite(bidFromState) ? bidFromState : null
-        );
-      }
-      if (pending && Date.now() - pending.at >= 5000) {
-        pendingBidRef.current = null;
-      }
-      setAuctionStarted(state.auctionStatus === 'RUNNING');
+      const rawBid = state.currentBid ?? state.current_bid;
+      const bidder = state.highestBidderTeamId ?? state.highest_bidder_team_id;
+      setCurrentBidTeamId(bidder == null ? null : String(bidder));
+      setCurrentBidCr(rawBid == null ? null : Number(rawBid));
+      setLimits({ minPlayersPerTeam: state.minPlayersPerTeam, maxPlayersPerTeam: state.maxPlayersPerTeam });
+      setParticipantCount(state.participantCount ?? null);
+      setStatus(state.auctionStatus);
+      setRoomStateLoaded(true);
 
       // Show sold/unsold toast for everyone from backend-driven room state transition.
       if (
@@ -287,210 +246,41 @@ function AuctionDashboard({ roomId, role, userName }: AuctionDashboardProps) {
             type: 'sold',
             playerName: soldPlayer?.name ?? previousPlayer.name,
             teamName: soldTeam.shortName || soldTeam.name,
-            priceCr: soldPlayer?.soldPriceCr ?? currentBidCrRef.current ?? undefined,
+            priceCr: soldPlayer?.soldPriceCr,
           });
         }
       }
 
-      // Try to discover this client's team by matching name (case-insensitive, trimmed)
-      if (!myTeamId && userName.trim().length > 0 && nextTeams.length > 0) {
-        const normalizedUser = userName.trim().toLowerCase();
-        const mine = nextTeams.find((t) => t.name?.trim().toLowerCase() === normalizedUser);
-        if (mine && mine.id != null) {
-          setMyTeamId(String(mine.id));
-        }
-      }
     },
-    [myTeamId, userName, role]
+    []
   );
 
-  const loadInitialState = useCallback(async () => {
-    try {
-      // Always load players from /api/players so backend DB is the source of truth
-      const playersResponse = await fetch(buildApiUrl('/api/players'));
-      if (playersResponse.ok) {
-        const playersData = (await playersResponse.json()) as PlayerFromApi[];
-        const normalized = playersData.map((p) => normalizePlayerFromApi(p));
-        playersFromApiRef.current = normalized;
-        const setsFromApi = buildSetsFromApiPlayers(playersData);
-        // Only use API-built sets when we got at least one numbered set (Set 1, Set 2, …); otherwise keep static Set 1–Set 25 so dropdown shows options
-        const useApiSets = setsFromApi.length > 1;
-        setAuctionSetsFromData(useApiSets ? setsFromApi : auctionSets);
-        setAvailablePlayers(normalized);
-        setSelectedSetId((prev) => {
-          const list = useApiSets ? setsFromApi : auctionSets;
-          const firstId = list[0]?.id ?? '';
-          const stillValid = list.some((s) => s.id === prev);
-          return stillValid ? prev : firstId;
-        });
-      } else {
-        // eslint-disable-next-line no-console
-        console.error('Failed to fetch players from /api/players', playersResponse.status);
-      }
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('Error fetching players from /api/players', error);
-    }
+  const socket = useAuctionConnection({ roomId, role, userName, email, onJoinFailed, onState: applyBackendState });
+  const { publish, myTeamId } = socket;
+  const controlsDisabled = socket.connection !== 'Connected' || status === 'PAUSED';
 
+  const handleCopyRoomLink = useCallback(async () => {
     try {
-      const response = await fetch(buildApiUrl(`/api/rooms/${roomId}/state`));
-      if (!response.ok) {
-        // eslint-disable-next-line no-console
-        console.error('Failed to fetch room state', response.status);
-        return;
-      }
-      const data = (await response.json()) as BackendAuctionState;
-      applyBackendState(data);
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('Error fetching room state', error);
-    } finally {
-      setPlayersLoaded(true);
-      setRoomStateLoaded(true);
-    }
-  }, [roomId, applyBackendState]);
-
-  const fetchRoomState = useCallback(async () => {
-    try {
-      const response = await fetch(buildApiUrl(`/api/rooms/${roomId}/state`));
-      if (!response.ok) return;
-      const data = (await response.json()) as BackendAuctionState;
-      applyBackendState(data);
+      await navigator.clipboard.writeText(window.location.origin + '/room/' + roomId);
+      setCopyState('copied');
     } catch {
-      // ignore polling errors
+      setCopyState('failed');
     }
-  }, [roomId, applyBackendState]);
-
-  useEffect(() => {
-    if (!playersLoaded) {
-      loadInitialState();
-    }
-  }, [playersLoaded, loadInitialState]);
-
-  useEffect(() => {
-    if (role !== 'PARTICIPANT' || !roomId) return;
-    fetchRoomState();
-    const interval = setInterval(fetchRoomState, 1000);
-    return () => clearInterval(interval);
-  }, [role, roomId, fetchRoomState]);
-
-  useEffect(() => {
-    if (role !== 'PARTICIPANT') return;
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') fetchRoomState();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [role, fetchRoomState]);
-
-  useEffect(() => {
-    const client = new Client({
-      webSocketFactory: () => new SockJS(buildApiUrl('/ws')),
-      reconnectDelay: 5000,
-      debug: () => {
-        // quiet in production; uncomment for debugging
-        // console.log(message);
-      },
-    });
-
-    client.onConnect = () => {
-      // Subscribe to full state updates (same payload as GET /api/rooms/:id/state). applyBackendState does full replace.
-      client.subscribe(`/topic/room/${roomId}/state`, (message: IMessage) => {
-        try {
-          const body = JSON.parse(message.body) as BackendAuctionState;
-          applyBackendState(body);
-        } catch {
-          // eslint-disable-next-line no-console
-          console.error('Failed to parse state message', message.body);
-        }
-      });
-
-      // Subscribe to bid-only updates (optional optimization)
-      client.subscribe(`/topic/room/${roomId}/bid`, (message: IMessage) => {
-        try {
-          const body = JSON.parse(message.body) as {
-            currentBid?: number | string | null;
-            current_bid?: number | string | null;
-            highestBidderTeamId?: string | null;
-            highest_bidder_team_id?: string | null;
-            teamId?: string | null;
-          };
-          const rawBid = body.currentBid ?? body.current_bid ?? null;
-          const bid =
-            rawBid != null && rawBid !== ''
-              ? (typeof rawBid === 'number' ? rawBid : Number(rawBid))
-              : null;
-          const rawTeamId =
-            body.highestBidderTeamId ?? body.highest_bidder_team_id ?? body.teamId ?? null;
-          const teamId =
-            rawTeamId != null && rawTeamId !== '' ? String(rawTeamId) : null;
-          const hasFullBidUpdate = (bid != null && Number.isFinite(bid)) && teamId != null;
-          if (hasFullBidUpdate) {
-            setCurrentBidCr(bid);
-            setCurrentBidTeamId(teamId);
-            pendingBidRef.current = null;
-          } else if (bid != null && Number.isFinite(bid) && teamId == null) {
-            setCurrentBidCr(bid);
-          } else if (teamId != null) {
-            setCurrentBidTeamId(teamId);
-            pendingBidRef.current = null;
-          }
-        } catch {
-          // eslint-disable-next-line no-console
-          console.error('Failed to parse bid message', message.body);
-        }
-      });
-
-      // Join room to receive current state
-      client.publish({
-        destination: `/app/rooms/${roomId}/join`,
-        body: JSON.stringify({ roomId, displayName: userName, role }),
-      });
-    };
-
-    client.onStompError = (frame) => {
-      // eslint-disable-next-line no-console
-      console.error('Broker reported error: ', frame.headers['message'], frame.body);
-    };
-
-    stompClientRef.current = client;
-    client.activate();
-
-    return () => {
-      setIsStompConnected(false);
-      client.deactivate();
-      stompClientRef.current = null;
-    };
-  }, [roomId, role, userName, applyBackendState]);
-
-  const handleCopyRoomLink = useCallback(() => {
-    if (!roomId) return;
-    const baseUrl = window.location.origin;
-    const link = `${baseUrl}/room/${roomId}`;
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(link).catch(() => {
-        // ignore clipboard errors
-      });
-    }
+    window.setTimeout(() => setCopyState('ready'), 3000);
   }, [roomId]);
 
   const handleShareWhatsApp = useCallback(() => {
     if (!roomId) return;
     const baseUrl = window.location.origin;
     const link = `${baseUrl}/room/${roomId}`;
-    const message = `Join my IPL Fantasy Auction room: ${roomId}\n${link}`;
+    const message = `Join my ${league} Fantasy Auction room: ${roomId}\n${link}`;
     const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
-  }, [roomId]);
+  }, [roomId, league]);
 
   const availableInSelectedSet = useMemo(() => {
     if (!selectedSetId) return availablePlayers;
-    const playerSetId = selectedSetIdToPlayerSetId[selectedSetId] ?? selectedSetId;
-    // When using static sets (set1, set2) also match API-style setId (set_1, set_2)
-    const staticMatch = selectedSetId.match(/^set(\d+)$/);
-    const idsToMatch =
-      staticMatch ? [playerSetId, `set_${staticMatch[1]}`] : [playerSetId];
-    return availablePlayers.filter((p) => idsToMatch.includes(p.setId));
+    return availablePlayers.filter(p => p.setId === selectedSetId);
   }, [availablePlayers, selectedSetId]);
 
   const selectedSet = auctionSetsFromData.find((s) => s.id === selectedSetId);
@@ -501,255 +291,181 @@ function AuctionDashboard({ roomId, role, userName }: AuctionDashboardProps) {
     [currentPlayer]
   );
 
-  useEffect(() => {
-    if (isStompConnected) setConnectionError(null);
-  }, [isStompConnected]);
-
-  useEffect(() => {
-    if (currentBidTeamId) {
-      setSelectedSellTeamId(currentBidTeamId);
-    } else if (currentPlayer && teams.length > 0) {
-      const firstAvailable = teams.find((t) => canTeamBidForPlayer(t));
-      setSelectedSellTeamId((prev) => prev || firstAvailable?.id || teams[0]?.id || '');
-    }
-  }, [currentBidTeamId, currentPlayer, teams]);
-
-  const publish = useCallback((destination: string, body: unknown): boolean => {
-    const client = stompClientRef.current;
-    if (!client || !client.connected) return false;
-    client.publish({
-      destination,
-      body: JSON.stringify(body),
-    });
-    return true;
-  }, []);
-
   const handleStartAuctionForPlayer = (playerId: string) => {
-    if (role !== 'AUCTIONEER') return;
-    const player = availablePlayersRef.current.find((p) => p.id === playerId);
-    if (player) {
-      setCurrentPlayer(player);
-      setCurrentBidCr(null);
-      setCurrentBidTeamId(null);
-      setAvailablePlayers((prev) => prev.filter((p) => p.id !== playerId));
-    }
-    // Once sent to auction, remove from reauction tracking
-    reauctionIdsRef.current.delete(playerId);
-    publish(`/app/rooms/${roomId}/select-player`, { roomId, playerId });
+    if (role === 'AUCTIONEER') publish('select-player', { playerId });
   };
 
   const handleTeamBid = (teamId: string) => {
-    if (role !== 'PARTICIPANT') return;
-    const effectiveTeamId = myTeamId || teamId;
-    if (!currentPlayer || !effectiveTeamId) return;
-    const base = currentPlayer.basePriceCr;
-    // If no one has bid yet, first bid = base price; otherwise increment from current
-    const nextBidAmount = getNextBid(currentBidTeamId ? currentBidCr : null, base);
-    const sent = publish(`/app/rooms/${roomId}/place-bid`, {
-      roomId,
-      teamId: effectiveTeamId,
-      bidAmount: nextBidAmount,
+    if (role !== 'PARTICIPANT' || !currentPlayer || teamId !== myTeamId) return;
+    publish('place-bid', {
+      playerId: currentPlayer.id,
+      teamId,
+      bidAmount: getNextBid(currentBidTeamId ? currentBidCr : null, currentPlayer.basePriceCr),
     });
-    if (sent) {
-      const teamIdStr = String(effectiveTeamId);
-      pendingBidRef.current = { bidAmount: nextBidAmount, teamId: teamIdStr, at: Date.now() };
-      setCurrentBidCr(nextBidAmount);
-      setCurrentBidTeamId(teamIdStr);
-    }
-    setSelectedSellTeamId(effectiveTeamId);
-  };
-
-  const handleSellToTeam = (_teamId: string) => {
-    if (role !== 'AUCTIONEER') return;
-    publish(`/app/rooms/${roomId}/sell-player`, {});
-  };
-
-  const handleMarkUnsold = () => {
-    if (role !== 'AUCTIONEER') return;
-    const sent = publish(`/app/rooms/${roomId}/unsell-player`, { roomId });
-    if (!sent) {
-      setConnectionError('Not connected. Wait a moment and try again.');
-      setTimeout(() => setConnectionError(null), 4000);
-    }
-  };
-
-  const handleDismissToast = useCallback(() => {
-    setToast(null);
-  }, []);
-
-  const handleReAuctionUnsold = () => {
-    if (unsoldPlayers.length === 0) return;
-    setAvailablePlayers((prev) => [
-      ...prev,
-      ...unsoldPlayers.map((p) => ({ ...p, status: 'available' as const, setId: 'reauction' })),
-    ]);
-    setUnsoldPlayers([]);
-    setSelectedSetId('reauction');
   };
 
   const handleAddUnsoldBackToPool = (playerId: string) => {
     if (role !== 'AUCTIONEER') return;
-    const player = unsoldPlayers.find((p) => p.id === playerId);
-    if (!player) return;
-    // Track this player as "reauction" so backend state replace preserves setId:"reauction"
-    reauctionIdsRef.current = new Set([...reauctionIdsRef.current, playerId]);
-    publish(`/app/rooms/${roomId}/add-back-to-pool`, { playerId });
-    // Optimistic update; backend will broadcast full state on /topic/room/{roomId}/state
-    setUnsoldPlayers((prev) => prev.filter((p) => p.id !== playerId));
-    setAvailablePlayers((prev) => [...prev, { ...player, status: 'available' as const, setId: 'reauction' }]);
+    publish('add-back-to-pool', { playerId });
     setSelectedSetId('reauction');
   };
 
-  const handleEndAuction = () => {
-    if (role !== 'AUCTIONEER') return;
-    publish(`/app/rooms/${roomId}/end`, {});
+  const handleReAuctionUnsold = () => {
+    unsoldPlayers.forEach(player => handleAddUnsoldBackToPool(player.id));
   };
 
-  const handleStartAuctionClick = () => {
-    if (role !== 'AUCTIONEER') return;
-    // Optimistically mark auction as started so UI (sets & players) becomes available immediately.
-    // Backend remains the source of truth and will sync the final status via WebSocket state updates.
-    setAuctionStarted(true);
-    publish(`/app/rooms/${roomId}/start`, {});
+  const handleSellToTeam = (teamId: string) => {
+    if (role === 'AUCTIONEER' && teamId === currentBidTeamId) publish('sell-player');
   };
+  const handleDismissToast = useCallback(() => setToast(null), []);
+
+  if (!roomStateLoaded) return (
+    <main className="auction-desk room-connecting">
+      <p role="status">{socket.connection === 'Reconnecting' ? 'Reconnecting to the auction…' : 'Connecting to the auction…'}</p>
+      <Link to="/"><ArrowLeftIcon aria-hidden="true" />Back home</Link>
+    </main>
+  );
+  if (status === 'ENDED') return <Navigate to="/" replace state={{ endedRoomId: roomId, league }} />;
+
+  const host = role === 'AUCTIONEER';
+  const sold = teams.reduce((sum, team) => sum + team.players.length, 0);
+  const roomCode = <div className="desk-code"><span>Room ID</span><strong>{roomId.toUpperCase()}</strong></div>;
+  const invitation = (
+    <div className="desk-invite">
+      <span className="desk-kicker"><UserGroupIcon aria-hidden="true" />Invite your league</span>
+      {roomCode}
+      <p>Share this ID or the room link with everyone joining the auction.</p>
+      <div className="invite-actions">
+        <button type="button" onClick={handleCopyRoomLink}>
+          {copyState === 'copied' ? <CheckIcon aria-hidden="true" /> : <DocumentDuplicateIcon aria-hidden="true" />}
+          <span aria-live="polite">{copyState === 'copied' ? 'Copied' : 'Copy link'}</span>
+        </button>
+        <button type="button" onClick={handleShareWhatsApp}><ShareIcon aria-hidden="true" />WhatsApp</button>
+      </div>
+      {copyState === 'failed' && <small role="alert">Copy unavailable. Share the room ID above.</small>}
+    </div>
+  );
 
   return (
-    <div className="app-root">
-      <header className="app-header">
-        <div className="app-header-inner">
-          <div className="app-header-logos-row">
-            <div className="app-header-teams app-header-teams--left">
-              {headerTeamLogosLeft.map((src, i) => (
-                <img key={i} src={src} alt="" className="app-header-team-logo" />
-              ))}
-            </div>
-            <div className="app-header-brand">
-              <h1 className="app-title-main">
-                <span className="app-title-main-base">IPL 2026</span>
-                <span className="app-title-main-gradient">FANTASY</span>
-                <span className="app-title-main-gradient">AUCTION</span>
-              </h1>
-            </div>
-            <div className="app-header-teams app-header-teams--right">
-              {headerTeamLogosRight.map((src, i) => (
-                <img key={i} src={src} alt="" className="app-header-team-logo" />
-              ))}
+    <div className="auction-desk">
+      <RoomLeavePrompt status={status} host={host} />
+      <div className="desk-shell">
+        <header className="desk-header">
+          <div className="desk-brand">
+            <Link to="/" state={{ league }} aria-label="Home" title="Home"><ArrowLeftIcon aria-hidden="true" /></Link>
+            <div>
+              <span className="desk-kicker">{league} {season} · Fantasy league</span>
+              <h1>Auction <em>room</em></h1>
             </div>
           </div>
-          <p className="app-subtitle">
-            Room <strong>{roomId}</strong> · You are playing as <strong>{userName}</strong> ({role.toLowerCase()}).
-          </p>
-          <div className="app-header-actions">
-            <div className="room-created">
-              <div className="room-id-pill">
-                <span className="room-id-dot" aria-hidden="true" />
-                <span className="room-id-value">{roomId}</span>
-              </div>
-              <div className="room-share-buttons">
-                <button
-                  type="button"
-                  className="room-btn room-btn--secondary"
-                  onClick={handleCopyRoomLink}
-                >
-                  <DocumentDuplicateIcon className="room-btn-icon" aria-hidden="true" />
-                  <span>Copy link</span>
-                </button>
-                <button
-                  type="button"
-                  className="room-btn room-btn--whatsapp"
-                  onClick={handleShareWhatsApp}
-                >
-                  <ShareIcon className="room-btn-icon" aria-hidden="true" />
-                  <span>WhatsApp</span>
-                </button>
-              </div>
-            </div>
+          {auctionStarted && roomCode}
+          <div className="desk-identity">
+            <UserCircleIcon aria-hidden="true" />
+            <span><strong>{userName}</strong><small>{host ? 'Auctioneer' : 'Participant'}</small></span>
           </div>
-        </div>
-      </header>
-
-      <main className="app-main">
-        <div className="top-panels-carousel-wrap">
-          <div className="top-panels-scroll-wrap">
-          <section className="top-panels">
-            <AvailablePlayersPanel
-            players={availableInSelectedSet}
-            onStartAuction={handleStartAuctionForPlayer}
-            isPlayerInAuction={isPlayerInAuction}
-            auctionStarted={auctionStarted}
-            selectedSetId={selectedSetId}
-            onSetIdChange={setSelectedSetId}
-            sets={auctionSetsFromData}
-            hasPlayerInAuction={!!currentPlayer}
-            isAuctioneer={role === 'AUCTIONEER'}
-          />
-
-          <AuctionPanel
-            auctionStarted={auctionStarted}
-            roomStateLoaded={roomStateLoaded}
-            onStartAuction={handleStartAuctionClick}
-            isAuctioneer={role === 'AUCTIONEER'}
-            connectionError={connectionError}
-            currentPlayer={currentPlayer}
-            currentBidCr={currentBidCr}
-            teams={teams}
-            currentBidTeamId={currentBidTeamId}
-            selectedSellTeamId={selectedSellTeamId}
-            onBid={handleTeamBid}
-            onSellToTeam={handleSellToTeam}
-            onUnsold={handleMarkUnsold}
-            onEndAuction={handleEndAuction}
-            selectedSetName={selectedSet?.name}
-            currentSetCompleted={!!currentSetCompleted}
-            toast={toast}
-            onDismissToast={handleDismissToast}
-            soldImageUrl={headerFooterAssets.auctionSoldIcon}
-            unsoldImageUrl={headerFooterAssets.auctionSoldIcon}
-            role={role}
-            myTeamId={myTeamId}
-          />
-
-          <UnsoldPlayersPanel
-            players={unsoldPlayers}
-            onReAuctionAll={handleReAuctionUnsold}
-            onAddBackToPool={handleAddUnsoldBackToPool}
-            auctionStarted={auctionStarted}
-            toastVisible={!!toast}
-            isAuctioneer={role === 'AUCTIONEER'}
-          />
+        </header>
+        <RoomControls
+          roomId={roomId} host={host} status={status} limits={limits} teams={teams} socket={socket}
+          hasLivePlayer={!!currentPlayer}
+        />
+        <main className="desk-body">
+          <div className={auctionStarted ? 'desk-floor' : 'desk-floor lobby'}>
+            <div className="desk-stage" inert={controlsDisabled}>
+              <AuctionPanel
+                league={league}
+                auctionStarted={auctionStarted}
+                roomStateLoaded={roomStateLoaded}
+                participantCount={participantCount}
+                limits={limits}
+                onStartAuction={() => publish('start')}
+                onSelectPlayer={handleStartAuctionForPlayer}
+                isAuctioneer={role === 'AUCTIONEER'}
+                currentPlayer={currentPlayer}
+                currentBidCr={currentBidCr}
+                teams={teams}
+                currentBidTeamId={currentBidTeamId}
+                selectedSellTeamId={currentBidTeamId ?? ''}
+                onBid={handleTeamBid}
+                onSellToTeam={handleSellToTeam}
+                onUnsold={() => publish('unsell-player')}
+                selectedSetName={selectedSet?.name}
+                currentSetCompleted={!!currentSetCompleted}
+                toast={toast}
+                onDismissToast={handleDismissToast}
+                role={role}
+                myTeamId={myTeamId}
+              />
+            </div>
+            {!auctionStarted ? <section className="desk-panel desk-welcome" aria-label="Room invitation">
+              {invitation}
+              <div className="desk-clubs" aria-hidden="true">
+                {(league === 'WPL' ? Object.values(wplTeamLogos) : [...headerTeamLogosLeft, ...headerTeamLogosRight])
+                  .map(src => <img key={src} alt="" src={src} />)}
+              </div>
+            </section> : (
+              <section className="desk-panel desk-pool" aria-label="Player pool" inert={controlsDisabled}>
+                <div className="pool-switch" role="group" aria-label="Player lists">
+                  <button type="button" aria-pressed={poolView === 'available'} onClick={() => setPoolView('available')}>
+                    Available <span>{availablePlayers.length}</span>
+                  </button>
+                  <button type="button" aria-pressed={poolView === 'unsold'} onClick={() => setPoolView('unsold')}>
+                    Unsold <span>{unsoldPlayers.length}</span>
+                  </button>
+                </div>
+                <div className="desk-list-pane" hidden={poolView !== 'available'}>
+                  <AvailablePlayersPanel
+                    key={selectedSetId}
+                    players={availableInSelectedSet}
+                    onStartAuction={handleStartAuctionForPlayer}
+                    isPlayerInAuction={isPlayerInAuction}
+                    auctionStarted={auctionStarted}
+                    selectedSetId={selectedSetId}
+                    onSetIdChange={setSelectedSetId}
+                    sets={auctionSetsFromData}
+                    hasPlayerInAuction={!!currentPlayer}
+                    isAuctioneer={role === 'AUCTIONEER'}
+                  />
+                </div>
+                <div className="desk-list-pane" hidden={poolView !== 'unsold'}>
+                  <UnsoldPlayersPanel
+                    players={unsoldPlayers}
+                    onReAuctionAll={() => { handleReAuctionUnsold(); setPoolView('available'); }}
+                    onAddBackToPool={id => { handleAddUnsoldBackToPool(id); setPoolView('available'); }}
+                    auctionStarted={auctionStarted}
+                    toastVisible={!!toast}
+                    isAuctioneer={role === 'AUCTIONEER'}
+                  />
+                </div>
+              </section>
+            )}
+          </div>
+          <section className="desk-teams" inert={controlsDisabled}>
+            <div className="desk-section-title">
+              <h2><UserGroupIcon aria-hidden="true" />Teams</h2>
+              {auctionStarted ? <span>{sold} sold · {unsoldPlayers.length} unsold</span> : host && (
+                <span className="desk-registration" aria-live="polite" aria-atomic="true">
+                  {teams.length}/{participantCount ?? 10} teams registered
+                </span>
+              )}
+            </div>
+            <TeamsPanel
+              minPlayersPerTeam={limits.minPlayersPerTeam}
+              teams={teams}
+              auctionStarted={auctionStarted}
+              ended={false}
+              currentPlayer={currentPlayer}
+              currentBidCr={currentBidCr}
+              currentBidTeamId={currentBidTeamId}
+              onTeamBid={handleTeamBid}
+              onSellToTeam={handleSellToTeam}
+              role={role}
+              myTeamId={myTeamId}
+            />
           </section>
-          </div>
-        </div>
-
-        <section className="teams-section">
-          <TeamsPanel
-            teams={teams}
-            auctionStarted={auctionStarted}
-            currentPlayer={currentPlayer}
-            currentBidCr={currentBidCr}
-            currentBidTeamId={currentBidTeamId}
-            onTeamBid={handleTeamBid}
-            onSellToTeam={handleSellToTeam}
-            role={role}
-            myTeamId={myTeamId}
-          />
-        </section>
-      </main>
-
-      <footer className="app-footer">
-        <p className="app-footer-copyright">
-          © 2026 IPL. All rights reserved.
-        </p>
-      </footer>
-
-      <RulesModal
-        isOpen={showRules}
-        onClose={() => setShowRules(false)}
-        iplMainLogoUrl={headerFooterAssets.iplMainLogo}
-      />
+        </main>
+      </div>
     </div>
   );
 }
 
 export default AuctionDashboard;
-

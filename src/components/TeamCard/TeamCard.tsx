@@ -8,32 +8,33 @@ const DRAG_TYPE_LIVE_PLAYER = 'application/ipl-auction-live-player';
 
 interface TeamCardProps {
   team: TeamWithPlayers;
+  minPlayersPerTeam: number;
   currentPlayer: Player | null;
   isLeadingBidder: boolean;
+  ownTeam: boolean;
   onBid: () => void;
   canBid: boolean;
+  ended?: boolean;
   onSellToTeam?: (teamId: string) => void;
 }
 
 const TeamCard: React.FC<TeamCardProps> = ({
   team,
+  minPlayersPerTeam,
   currentPlayer,
   isLeadingBidder,
+  ownTeam,
   onBid,
   canBid,
+  ended,
   onSellToTeam,
 }) => {
   const [isDragOver, setIsDragOver] = useState(false);
   const disabled = !currentPlayer || !canBid;
-  const label = currentPlayer ? 'Place Bid' : 'No Player Live';
+  const label = isLeadingBidder ? 'Leading bid' : 'Bid unavailable';
   const canAcceptDrop = currentPlayer && canBid && onSellToTeam;
   const remainingPurseCr = getRemainingPurseCr(team);
   const logoUrl = getTeamLogoUrl(team.shortName);
-  const headerBackground =
-    team.primaryColor && team.secondaryColor
-      ? `linear-gradient(135deg, ${team.primaryColor} 0%, ${team.secondaryColor} 100%)`
-      : 'linear-gradient(135deg, #111827 0%, #020617 100%)';
-
   const handleDragOver = (e: React.DragEvent) => {
     if (!canAcceptDrop) return;
     e.preventDefault();
@@ -51,67 +52,55 @@ const TeamCard: React.FC<TeamCardProps> = ({
     onSellToTeam?.(team.id);
   };
 
+  const belowMinimum = team.players.length < minPlayersPerTeam;
   const isSquadFull = team.players.length >= team.maxPlayers;
 
   return (
-    <div
-      className={`team-card ${isDragOver ? 'team-card--drag-over' : ''}`}
-      style={{
-        borderColor: isLeadingBidder ? team.secondaryColor : 'rgba(255,255,255,0.1)',
-      }}
+    <article
+      className="desk-panel desk-team"
+      data-leading={isLeadingBidder}
+      data-own={ownTeam}
+      data-drag={isDragOver}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <div
-        className="team-header team-header--gradient"
-        style={{ background: headerBackground }}
-      >
-        {logoUrl && (
-          <img src={logoUrl} alt={team.name} className="team-logo" />
-        )}
-        <div className="team-name-block">
-          <div className="team-full-name team-full-name--primary">{team.name}</div>
-          <div className="team-purse team-purse--header">
-            Purse left: <strong>{formatPriceCr(remainingPurseCr)}</strong>
-          </div>
+      <div className="desk-team-heading">
+        {logoUrl ? <img src={logoUrl} alt="" /> :
+          <span className="desk-initials" aria-hidden="true">{team.name.slice(0, 2).toUpperCase()}</span>}
+        <div>
+          <h3>{team.name}</h3>
+          {ownTeam && <small>Your team</small>}
         </div>
-        <div className="team-count team-count--badge">
-          <span>{team.players.length}</span>
-          <span className="team-count-max">/ {team.maxPlayers}</span>
+        <span className="desk-team-size" data-minimum-met={!belowMinimum}>
+          {team.players.length} {team.players.length === 1 ? 'player' : 'players'}
+        </span>
+      </div>
+      <div className="desk-purse">
+        <div><span>Purse left</span><strong>{formatPriceCr(remainingPurseCr)}</strong></div>
+        <progress aria-label={team.name + ' remaining purse'} max={team.budgetCr} value={remainingPurseCr} />
+      </div>
+      {team.players.length === 0 ? <p className="desk-team-empty">No players bought yet</p> :
+        <ul className="desk-roster" aria-label={team.name + ' squad'} tabIndex={0}>
+          {team.players.map(p => (
+            <li key={p.id}>
+              <span>{p.name}<small>{[p.franchise, p.role].filter(Boolean).join(' · ')}</small></span>
+              <b>{formatPriceCr(p.soldPriceCr)}</b>
+            </li>
+          ))}
+        </ul>}
+      {!ended && (isSquadFull || isLeadingBidder || (ownTeam && currentPlayer)) && (
+        <div className="desk-team-actions">
+          {ownTeam && currentPlayer ? (
+            <button type="button" className="desk-button" onClick={onBid} disabled={disabled}>
+              {disabled ? label : 'Bid for ' + currentPlayer.name}
+            </button>
+          ) : isLeadingBidder && <strong>Leading bid</strong>}
+          {isSquadFull && <span>Squad full</span>}
         </div>
-      </div>
-
-      <div className="team-body">
-        {team.players.length === 0 ? (
-          <div className="team-empty">No players bought yet.</div>
-        ) : (
-          <div className="team-players">
-            {team.players.map((p) => (
-              <div key={p.id} className="team-player-row">
-                <span className="name">{p.name}</span>
-                <span className="role">{p.role}</span>
-                <span className="price">{formatPriceCr(p.soldPriceCr)}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="team-footer">
-        <button
-          type="button"
-          className={`team-bid-button ${isLeadingBidder ? 'team-bid-button--leading' : ''}`}
-          onClick={onBid}
-          disabled={disabled}
-        >
-          {disabled ? label : `Bid for ${currentPlayer?.name}`}
-        </button>
-        {isSquadFull && <span className="team-full-warning">Squad full</span>}
-      </div>
-    </div>
+      )}
+    </article>
   );
 };
 
 export default TeamCard;
-

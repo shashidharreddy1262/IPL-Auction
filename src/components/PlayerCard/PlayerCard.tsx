@@ -3,12 +3,15 @@ import './PlayerCard.css';
 import type { Player } from '../../types';
 import { formatPriceCr } from '../../utils/auction';
 
+export const AVAILABLE_PLAYER = 'application/ipl-auction-available-player';
+
 interface PlayerCardProps {
   player: Player;
   highlight?: boolean;
   onClick?: () => void;
   actionLabel?: string;
   disabled?: boolean;
+  allowDrag?: boolean;
 }
 
 const PlayerCard: React.FC<PlayerCardProps> = ({
@@ -17,13 +20,27 @@ const PlayerCard: React.FC<PlayerCardProps> = ({
   onClick,
   actionLabel,
   disabled,
+  allowDrag = true,
 }) => {
   return (
-    <div className={`player-card ${highlight ? 'player-card--highlight' : ''}`}>
+    <div
+      className={`player-card ${highlight ? 'player-card--highlight' : ''}`}
+      draggable={allowDrag && !!onClick && !disabled}
+      onDragStart={event => {
+        if (!allowDrag || !onClick || disabled) return;
+        event.dataTransfer.setData(AVAILABLE_PLAYER, player.id);
+        event.dataTransfer.effectAllowed = 'move';
+      }}
+    >
       <div className="player-main">
         <div className="player-left">
           <div className="player-name">{player.name}</div>
-          {player.franchise && <div className="player-franchise">{player.franchise}</div>}
+          {player.franchise && (
+            <div className="player-franchise">
+              {player.franchise}
+              {player.contractPriceCr != null && <> · Contract {formatPriceCr(player.contractPriceCr)}</>}
+            </div>
+          )}
           <div className="player-role">{player.role}</div>
         </div>
         <div className="player-right">

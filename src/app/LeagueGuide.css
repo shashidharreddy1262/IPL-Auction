@@ -1,0 +1,167 @@
+.league-guide {
+  margin: 44px 0 60px;
+  font-variant-numeric: tabular-nums;
+}
+.guide-topics {
+  display: grid;
+  grid-template-columns: repeat(6,minmax(0,1fr));
+  padding: 8px;
+  gap: 6px;
+  background: #091832b0;
+  border-bottom: 1px solid #89b3ff26;
+}
+.guide-topics button, .guide-example button, .bid-bands button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #c8d8f0;
+  border: 1px solid #415a81;
+  background: #192f50;
+  border-radius: 10px;
+  padding: 11px;
+  font-size: .87rem;
+  font-weight: 640;
+}
+.guide-topics button {
+  flex-direction: column;
+  gap: 7px;
+  background: transparent;
+  border-color: transparent;
+  padding: 13px 4px;
+}
+.guide-topics button svg { width: 23px; height: 23px; color: #90bdf5; }
+.guide-topics button[aria-pressed=false]:hover, .guide-example button:enabled:hover, .bid-bands button[aria-pressed=false]:hover { border-color: #86b6ee; filter: brightness(1.12); }
+.guide-topics [aria-pressed=true], .guide-options [aria-pressed=true], .bid-bands [aria-pressed=true] {
+  background: #ffb44817;
+  border-color: var(--accent-strong);
+  color: var(--accent-strong);
+}
+.guide-topics [aria-pressed=true] svg { color: currentColor; }
+.guide-stage .demo-title { min-height: 54px; }
+.guide-stage .league-rules { margin: 0; padding-inline: 24px; }
+.guide-stage .league-rules details { border: 0; }
+.guide-stage .league-rules summary { font-size: .85rem; color: #c0d6f3; padding-block: 13px; }
+.guide-stage .league-rules details > div { padding-left: 0; max-width: 790px; }
+.guide-example {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  align-items: center;
+  gap: clamp(24px, 6vw, 76px);
+  padding: 30px clamp(24px, 5vw, 60px);
+}
+.guide-example h4 { font-size: 1.08rem; letter-spacing: -.02em; margin-bottom: 12px; }
+.guide-example p, .bid-bands p { color: #bbceed; font-size: .92rem; line-height: 1.55; }
+.guide-example .guide-action { width: 100%; background: var(--accent-strong); color: #211703; border-color: transparent; }
+.guide-example p + .guide-action { margin-top: 18px; }
+.guide-example svg { width: 17px; height: 17px; }
+.guide-example button:disabled { cursor: default; }
+.guide-options { display: grid; gap: 9px; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.guide-ticket, .guide-booster, .guide-players, .guide-swap {
+  background: #08152c94;
+  border: 1px solid #48648980;
+  border-radius: 13px;
+  padding: 18px;
+}
+.guide-ticket { border: 1px dashed #6696cc; text-align: center; }
+.guide-ticket h4 { font-size: .82rem; margin-bottom: 6px; color: #b2c9ed; }
+.guide-ticket > strong { font-size: 1.6rem; color: var(--accent-strong); letter-spacing: .11em; }
+.guide-ticket > div, .guide-booster > div, .guide-balance, .guide-players > div, .guide-rank > div, .guide-swap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: .9rem;
+}
+.guide-ticket > div { border-top: 1px dashed #486489; margin-top: 12px; padding-top: 14px; }
+.guide-ticket span { flex: 1; font-weight: 650; }
+.guide-balance { margin-top: 22px; flex-wrap: wrap; }
+.guide-balance strong { color: var(--accent-strong); font-size: 1.12rem; }
+.guide-balance span { margin-left: auto; }
+.guide-balance progress { height: 9px; width: 100%; accent-color: var(--accent-strong); }
+.guide-market { display: grid; gap: 7px; margin-top: 12px; }
+.guide-market button { background: #0b1b35; text-align: left; }
+.guide-market button:disabled { background: #0e1d35; border-color: #273c59; color: #adbfdb; }
+.guide-market button strong { margin-right: auto; }
+.guide-market b { font-size: .8rem; }
+.guide-market button:enabled b { color: var(--accent-strong); }
+.guide-market span { white-space: nowrap; }
+.guide-stage .demo-price p { margin-bottom: 5px; }
+.guide-stage .demo-price small { display: block; margin-bottom: 12px; color: #86e6be; font-size: .82rem; }
+.bid-bands {
+  display: grid;
+  grid-template-columns: 1.35fr repeat(4,1fr);
+  gap: 10px;
+  padding: 0 22px 22px;
+  align-items: center;
+}
+.bid-bands p { font-size: .84rem; }
+.bid-bands button { flex-direction: column; gap: 3px; font-size: .8rem; font-weight: 500; }
+.bid-bands b { font-size: .96rem; }
+.guide-booster {
+  background: radial-gradient(ellipse at top right,#6845bc57, transparent 75%), linear-gradient(120deg,#192b50,#0e1936);
+  border-color: #9883dd85;
+  padding: 21px;
+}
+.guide-booster h4 { display: flex; gap: 8px; align-items: center; color: #e0d3ff; }
+.guide-booster svg { fill: currentColor; }
+.guide-booster > div { margin-top: 18px; flex-wrap: wrap; color: #d2c6f8; font-size: .85rem; }
+.guide-booster strong { color: var(--accent-strong); font-size: 1.5rem; }
+.guide-players { margin-bottom: 14px; padding: 0 14px; }
+.guide-players > div { padding: 12px 0; }
+.guide-players > div + div { border-top: 1px solid #2a3d60; }
+.guide-players span:nth-child(3) { margin-left: auto; white-space: nowrap; color: #b3c7e7; font-size: .8rem; }
+.guide-players b { min-width: 3ch; text-align: right; }
+.guide-role { display: grid; place-items: center; flex: 0 0 30px; height: 30px; border-radius: 50%; color: #081b35; background: #9ecbff; font-weight: 800; font-size: .78rem; }
+.guide-role.captain { background: var(--accent-strong); }
+.guide-swap { justify-content: space-around; text-align: center; margin-bottom: 12px; }
+.guide-swap svg { color: var(--accent-strong); }
+.guide-swap small { display: block; font-size: .74rem; font-weight: 500; margin-top: 3px; color: #aac0e3; }
+.guide-votes { text-align: center; margin-bottom: 18px; }
+.vote-meter { display: flex; gap: 6px; margin: 14px 0; }
+.vote-meter i { background: #425d83; height: 9px; flex: 1; border-radius: 6px; }
+.vote-meter .yes { background: #6adfb5; }
+.vote-meter .no { background: #ff9587; }
+.guide-votes + .guide-options { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+.guide-options .guide-timeout { grid-column: 1/-1; background: transparent; border-color: transparent; padding: 6px; font-weight: 500; font-size: .81rem; }
+.guide-shots { margin: 15px 0; }
+.guide-shots button { flex-direction: column; gap: 4px; }
+.guide-shots b { color: var(--accent-strong); font-size: 1.06rem; }
+.guide-rank > div { padding: 12px 15px; font-size: .91rem; border-radius: 9px; color: #bfd3f1; }
+.guide-rank b { margin-left: auto; }
+.guide-rank .guide-you { background: #ffb64c19; color: var(--accent-strong); }
+@media (prefers-reduced-motion: no-preference) {
+  .guide-stage, .guide-booster strong, .guide-you b { animation: new-bid .25s ease-out; }
+}
+@media (max-width: 850px) {
+  .guide-example { padding: 22px; gap: 20px; }
+  .guide-topics button { font-size: .8rem; }
+  .guide-shots button { padding-inline: 4px; }
+  .guide-players { padding: 0 8px; }
+  .guide-players > div { gap: 7px; }
+  .bid-bands { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .bid-bands p { grid-column: 1/-1; }
+}
+@media (max-width: 730px) {
+  .league-guide { margin: 36px 0; }
+  .guide-topics { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .guide-example { grid-template-columns: 1fr; }
+  .guide-example > div { min-width: 0; }
+}
+@media (max-width: 520px) {
+  .guide-topics { gap: 4px; padding: 6px; }
+  .guide-topics button { font-size: .73rem; gap: 5px; padding: 9px 3px; }
+  .guide-topics button svg { width: 19px; height: 19px; }
+  .guide-stage .league-rules { padding-inline: 14px; }
+  .guide-example { padding: 16px 12px; gap: 16px; }
+  .guide-example p { font-size: .85rem; }
+  .guide-example button { font-size: .8rem; padding: 10px 6px; gap: 5px; }
+  .guide-players > div, .guide-swap, .guide-balance { gap: 7px; font-size: .82rem; }
+  .guide-players span:nth-child(3) { font-size: .75rem; }
+  .guide-shots { gap: 5px; }
+  .guide-shots button { font-size: .75rem; padding-inline: 3px; }
+  .guide-market b { font-size: .73rem; }
+  .bid-bands { padding: 0 12px 16px; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .bid-bands button { padding: 8px 4px; font-size: .74rem; }
+  .bid-bands b { font-size: .86rem; }
+  .guide-ticket, .guide-booster, .guide-swap { padding: 14px 12px; }
+}

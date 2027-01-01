@@ -7,7 +7,9 @@ import { canTeamAfford, canTeamBidForPlayer, getNextBid } from '../../utils/auct
 
 interface TeamsPanelProps {
   teams: TeamWithPlayers[];
+  minPlayersPerTeam: number;
   auctionStarted: boolean;
+  ended?: boolean;
   currentPlayer: Player | null;
   currentBidCr: number | null;
   currentBidTeamId: string | null;
@@ -19,7 +21,9 @@ interface TeamsPanelProps {
 
 const TeamsPanel: React.FC<TeamsPanelProps> = ({
   teams,
+  minPlayersPerTeam,
   auctionStarted,
+  ended,
   currentPlayer,
   currentBidCr,
   currentBidTeamId,
@@ -30,31 +34,15 @@ const TeamsPanel: React.FC<TeamsPanelProps> = ({
 }) => {
   const safeTeams = Array.isArray(teams) ? teams : [];
   return (
-    <section className="panel-card teams-panel">
-      <div className="panel-header">
-        <h2 className="panel-title landing-panel-title-with-icon">
-          <UsersIcon className="landing-panel-title-icon" />
-          <span>Teams</span>
-        </h2>
-        {auctionStarted && safeTeams.length > 0 && (
-          <span className="panel-count">{safeTeams.length}</span>
-        )}
-      </div>
-
-      {!auctionStarted ? (
-        <div className="teams-panel-empty">
-          <p className="teams-panel-empty-text">
-            No teams in this room yet. When participants join with a team name, they will appear here.
-          </p>
-        </div>
-      ) : safeTeams.length === 0 ? (
-        <div className="teams-panel-empty">
-          <p className="teams-panel-empty-text">
-            No teams in this room yet. When participants join with a team name, they will appear here.
-          </p>
+    <div className="desk-team-panel">
+      {safeTeams.length === 0 ? (
+        <div className="desk-panel desk-empty">
+          <UsersIcon aria-hidden="true" />
+          <strong>Waiting for teams</strong>
+          Share the room link. Each team will appear here as it joins.
         </div>
       ) : (
-        <div className="teams-grid">
+        <div className="desk-team-grid">
           {safeTeams.map((team) => {
             const isLeading = team.id === currentBidTeamId;
             const isOwnTeam = myTeamId != null && team.id === myTeamId;
@@ -75,8 +63,11 @@ const TeamsPanel: React.FC<TeamsPanelProps> = ({
               <TeamCard
                 key={team.id}
                 team={team}
+                minPlayersPerTeam={minPlayersPerTeam}
                 currentPlayer={currentPlayer}
+                ownTeam={isOwnTeam}
                 isLeadingBidder={isLeading}
+                ended={ended}
                 canBid={effectiveCanBid}
                 onBid={() => onTeamBid(team.id)}
                 onSellToTeam={onSellToTeam}
@@ -87,15 +78,15 @@ const TeamsPanel: React.FC<TeamsPanelProps> = ({
       )}
 
       {auctionStarted && currentPlayer && (
-        <div className="teams-footer-info">
-          <span className="label">Live Player</span>
+        <div className="desk-live-summary">
+          <span className="label">Live player</span>
           <span className="value">
             {currentPlayer.name}{' '}
             {currentBidCr != null ? `· ₹ ${currentBidCr.toFixed(2)} Cr` : ''}
           </span>
         </div>
       )}
-    </section>
+    </div>
   );
 };
 
