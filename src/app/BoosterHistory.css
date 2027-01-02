@@ -1,5 +1,6 @@
 .booster-history { padding: var(--pad); border-top: 1px solid #89b3ff26; }
 .booster-history h3 { display: flex; align-items: center; gap: 9px; margin: 0 0 14px; font-size: 1.15rem; letter-spacing: -.02em; }
+.history-future { border-top: 1px solid #89b3ff26; margin-top: 22px; padding-top: 22px; }
 .booster-history h3 svg { width: 22px; color: var(--accent-strong); }
 .history-week { background: #0d1c35; border: 1px solid #31496c; border-radius: 14px; padding: 16px 18px; margin-top: 12px; }
 .history-week h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 15px; font-size: 1rem; }

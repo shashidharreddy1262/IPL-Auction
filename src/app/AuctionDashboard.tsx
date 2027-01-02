@@ -328,7 +328,6 @@ function AuctionDashboard({ roomId, role, userName, email, onJoinFailed }: Aucti
   if (status === 'ENDED') return <Navigate to="/" replace state={{ endedRoomId: roomId, league }} />;
 
   const host = role === 'AUCTIONEER';
-  const sold = teams.reduce((sum, team) => sum + team.players.length, 0);
   const roomCode = <div className="desk-code"><span>Room ID</span><strong>{roomId.toUpperCase()}</strong></div>;
   const invitation = (
     <div className="desk-invite">
@@ -442,7 +441,7 @@ function AuctionDashboard({ roomId, role, userName, email, onJoinFailed }: Aucti
           <section className="desk-teams" inert={controlsDisabled}>
             <div className="desk-section-title">
               <h2><UserGroupIcon aria-hidden="true" />Teams</h2>
-              {auctionStarted ? <span>{sold} sold · {unsoldPlayers.length} unsold</span> : host && (
+              {!auctionStarted && host && (
                 <span className="desk-registration" aria-live="polite" aria-atomic="true">
                   {teams.length}/{participantCount ?? 10} teams registered
                 </span>

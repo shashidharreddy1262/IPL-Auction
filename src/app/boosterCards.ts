@@ -2,7 +2,7 @@ export type Booster = 'DOUBLE_POWER' | 'INDIAN_WARRIOR' | 'OVERSEAS_STARS';
 
 export const boosterNames: Record<Booster, string> = {
   DOUBLE_POWER: 'Double Power',
-  INDIAN_WARRIOR: 'Indian Warrior',
+  INDIAN_WARRIOR: 'Indian Stars',
   OVERSEAS_STARS: 'Overseas Stars',
 };
 
@@ -16,7 +16,7 @@ export function weekTitle(start: string, weeks: MatchWeek[] = []) {
   const index = weeks.findIndex(w => w.start === start);
   if (index < 0) return weekLabel(start);
   const week = weeks[index];
-  return (week.playoffs ? 'Playoffs' : 'Week ' + (index + 1)) + ' · ' + weekLabel(start, week.end);
+  return 'Week ' + (index + 1) + (week.playoffs ? ' · Playoffs' : '') + ' · ' + weekLabel(start, week.end);
 }
 
 export function weekLabel(week: string, through?: string | null) {

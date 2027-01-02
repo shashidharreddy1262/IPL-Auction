@@ -1,4 +1,4 @@
-import { ClockIcon } from '@heroicons/react/24/outline';
+import { CalendarDaysIcon, ClockIcon } from '@heroicons/react/24/outline';
 import { boosterNames, weekTitle, type MatchWeek } from './boosterCards';
 import { fixtureLabel, type Fixture } from './useFixtures';
 import type { WeekHistory } from './useAuctionConnection';
@@ -62,10 +62,10 @@ export default function BoosterHistory({ history, currentWeek, matches, weeks }:
         : !past.length ? <p>Your saved weeks will appear here when they begin.</p>
         : past.map(entry => <WeekRow key={entry.weekStart} entry={entry} currentWeek={currentWeek} matches={matches} weeks={weeks} />)}
       {future.length > 0 && (
-        <details className="history-future">
-          <summary>Upcoming weeks ({future.length})</summary>
+        <section className="history-future" aria-labelledby="upcoming-heading">
+          <h3 id="upcoming-heading"><CalendarDaysIcon aria-hidden="true" />Upcoming weeks ({future.length})</h3>
           {future.map(entry => <WeekRow key={entry.weekStart} entry={entry} currentWeek={currentWeek} matches={matches} weeks={weeks} />)}
-        </details>
+        </section>
       )}
     </section>
   );

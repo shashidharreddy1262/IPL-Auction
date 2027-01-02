@@ -9,17 +9,26 @@ export function indiaDateTime(timestamp: number) {
   return new Date(timestamp + 330 * 60000).toISOString().slice(0, 16);
 }
 
-export function tradeDateError(start: string, end: string, secondStart: string, secondEnd: string, now = Date.now()) {
-  if (!start || !end || start >= end) return 'The first trade window must close after it opens.';
-  if (end <= indiaDateTime(now)) return 'Choose a future closing time for the first trade window.';
-  return secondStart || secondEnd ? secondTradeDateError(end, secondStart, secondEnd, now) : '';
+export type TradingDates = { opensAt: string; closesAt: string };
+
+// Published dates are instants. The calendar edits local IST times to the minute.
+export function nextTradeOpening(closesAt?: string) {
+  return closesAt ? indiaDateTime(Math.ceil(Date.parse(closesAt) / 60000) * 60000) : '';
 }
 
-export function secondTradeDateError(firstEnd: string, start: string, end: string, now = Date.now()) {
-  if (!start || !end || start < firstEnd || start >= end) {
-    return 'Choose a second trade window after the first, without overlap.';
+export function tradeScheduleError(windows: TradingDates[], published: TradingDates[] = [], now = Date.now()) {
+  if (!windows.length) return 'Add a trading window.';
+  const current = indiaDateTime(now);
+  let previousEnd = nextTradeOpening(published.at(-1)?.closesAt);
+  for (const [index, { opensAt, closesAt }] of windows.entries()) {
+    const label = 'Window ' + (published.length + index + 1);
+    if (!opensAt || !closesAt) return label + ' needs both an opening and a closing time.';
+    if (opensAt >= closesAt) return label + ' must close after it opens.';
+    if (closesAt <= current) return label + ' must close in the future.';
+    if (opensAt < previousEnd) return label + ' overlaps the previous window. Choose a later opening time.';
+    previousEnd = closesAt;
   }
-  return end <= indiaDateTime(now) ? 'Choose a future closing time for the second trade window.' : '';
+  return '';
 }
 
 export type ResultsPage = 'leaderboard' | 'team-management';

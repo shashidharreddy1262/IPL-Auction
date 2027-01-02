@@ -247,8 +247,11 @@ function Results({ roomId, page }: { roomId: string; page: ResultsPage }) {
     <main className="results-main">
       <header className="results-heading">
         <Link to="/" state={{ league: data?.league, resultsRoomId: roomId }}><ArrowLeftIcon />Home</Link>
-        <div><h1>{management ? 'Team management' : 'Leaderboard'}</h1>
-          <span>{data?.league && data.league + ' · '}{roomId.toUpperCase()}</span>
+        <div>
+          <h1>{management ? 'Team management' : 'Leaderboard'}</h1>
+          {management
+            ? <span className="management-code">{roomId.toUpperCase()}</span>
+            : <span>{data?.league && data.league + ' · '}{roomId.toUpperCase()}</span>}
         </div>
         {management && ended && selected && (
           <button type="button" aria-label="Room access" aria-expanded={accessOpen}
@@ -267,7 +270,7 @@ function Results({ roomId, page }: { roomId: string; page: ResultsPage }) {
               accessOpen={accessOpen} onSquads={updateSquads} onTeamJoined={selectOwnTeam} />
             {view === 'leaderboard' && <Leaderboard league={data.league} roomId={roomId} teams={data.teams}
               weeks={data.weeks?.filter(w => w.start.startsWith(IPL_SEASON + '-'))} />}
-            {management && !ended && <p className="results-note">Booster cards and trades unlock when the auction ends.</p>}
+            {management && !ended && <p className="results-note">Weekly picks and trades unlock when the auction ends.</p>}
             {!management && view !== 'rules' && !ended && <p className="results-note">Standings unlock when the auction ends.{' '}
               <Link to="/leaderboard?preview=1" style={{ color: 'inherit' }}>View sample standings</Link>
             </p>}

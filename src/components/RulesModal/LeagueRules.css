@@ -13,17 +13,59 @@
 }
 .league-rules summary::-webkit-details-marker { display: none; }
 .league-rules summary:focus-visible { outline: 2px solid #9bc5ff; outline-offset: 2px; }
-.league-rules summary span { color: #91b1de; font-size: .78rem; letter-spacing: .05em; }
-.league-rules summary:hover, .league-rules details[open] summary span { color: var(--accent-strong); }
-.league-rules summary svg { width: 16px; height: 16px; margin-left: auto; flex-shrink: 0; color: #9eb5dc; }
-.league-rules details[open] svg { transform: rotate(180deg); color: var(--accent-strong); }
-.league-rules details > div { padding: 0 10px 18px 32px; font-size: .89rem; line-height: 1.6; color: #b4c6e1; }
-.league-rules details p { margin: 0; }
-.league-rules details p + p { margin-top: 10px; }
-.league-rules table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: .83rem; }
-.league-rules td, .league-rules th { text-align: left; padding: 5px; border-bottom: 1px solid #304468; }
-.league-rules th { color: var(--accent-strong); }
+.league-rules summary svg { width: 20px; height: 20px; color: var(--accent-strong); flex-shrink: 0; }
+.league-rules summary .rules-chevron { width: 16px; height: 16px; margin-left: auto; color: #aac5ed; }
+.league-rules .rules-prompt { margin-left: auto; color: var(--accent-strong); font-size: .82rem; }
+.league-rules .rules-prompt + .rules-chevron { margin-left: 0; }
+.league-rules summary:hover, .league-rules details[open] summary { color: var(--accent-strong); }
+.league-rules details[open] .rules-chevron { transform: rotate(180deg); }
+.league-rules details:not([open]) .rules-prompt b:last-child,
+.league-rules details[open] .rules-prompt b:first-child { display: none; }
+.league-rules details > div { padding-bottom: 18px; font-size: .88rem; line-height: 1.6; color: #bdcfe8; }
+.league-rules details ol { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
+.league-rules li {
+  padding: 16px;
+  background: linear-gradient(135deg,#132c4d,#0d1c35);
+  border: 1px solid #304b70;
+  border-radius: 13px;
+}
+.league-rules li > span { color: var(--accent-strong); font-size: .78rem; font-weight: 750; letter-spacing: .08em; }
+.league-rules li h4 { color: #edf5ff; font-size: .94rem; margin: 4px 0 6px; }
+.league-rules li p { margin: 0; }
+.league-rules .rule-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-bottom: 12px;
+  border: 1px solid #ffbf6945;
+  border-radius: 12px;
+  background: #ffb44812;
+  color: var(--accent-strong);
+}
+.league-rules .rule-icon svg { width: 20px; height: 20px; }
+.guide-stage .league-rules li p { container-type: inline-size; }
+@container (min-width: 251px) {
+  .guide-stage .league-rules p span { display: block; font-size: clamp(.8125rem, 5cqi, 1em); }
+  .guide-stage [data-topic="trade"] p span { font-size: clamp(.8125rem, 4.6cqi, 1em); }
+}
+.league-rules dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid #89b3ff26;
+  text-align: center;
+  font-size: .8rem;
+}
+.league-rules dl > div { display: grid; grid-template-rows: 1fr auto; align-items: center; }
+.league-rules dd { font-weight: 700; color: var(--accent-strong); margin: 0; white-space: nowrap; }
+@media (min-width: 780px) {
+  .guide-stage .league-rules ol { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .guide-stage .league-rules dl { grid-template-columns: repeat(4, minmax(0,1fr)); }
+}
 @media (max-width: 480px) {
-  .league-rules details > div { padding-left: 0; }
+  .league-rules li { padding: 12px; }
   .league-rules summary { gap: 9px; font-size: .89rem; }
 }

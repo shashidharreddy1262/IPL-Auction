@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { legacyResultsPage, resultsView, roomPath, indiaDateTime, secondTradeDateError, tradeDateError } from '../src/app/roomAccess.ts';
+import { legacyResultsPage, resultsView, roomPath, indiaDateTime, nextTradeOpening, tradeScheduleError } from '../src/app/roomAccess.ts';
 
 test('room links use account membership without putting credentials in the URL', () => {
   const room = { roomCode: '1234abcd', displayName: 'Bunty' };
@@ -15,18 +15,22 @@ const start = '2027-03-16T00:30';
 const end = '2027-03-27T18:00';
 const later = '2027-04-15T18:00';
 
-test('trade dates use IST even across midnight', () => {
+const dates = (opensAt, closesAt) => ({ opensAt, closesAt });
+
+test('trade dates use IST and allow any number of adjacent windows', () => {
   assert.equal(indiaDateTime(now), start);
-  assert.equal(tradeDateError(start, end, '', '', now), '');
-  assert.equal(tradeDateError(start, end, end, later, now), '');
+  assert.equal(tradeScheduleError([dates(start, end)], [], now), '');
+  const schedule = [dates(start, end), dates(end, later), dates(later, '2027-05-01T10:00')];
+  assert.equal(tradeScheduleError(schedule, [], now), '');
 });
 
 test('reject closed, reversed, incomplete and overlapping windows', () => {
-  assert.match(tradeDateError('2027-03-15T10:00', start, '', '', now), /future/);
-  assert.match(tradeDateError(end, start, '', '', now), /close after/);
-  assert.match(tradeDateError(start, end, later, '', now), /second/);
-  assert.match(tradeDateError(start, end, start, later, now), /overlap/);
-  assert.match(tradeDateError(start, end, later, end, now), /second/);
+  assert.match(tradeScheduleError([], [], now), /Add/);
+  assert.match(tradeScheduleError([dates('2027-03-15T10:00', start)], [], now), /future/);
+  assert.match(tradeScheduleError([dates(end, start)], [], now), /close after/);
+  assert.match(tradeScheduleError([dates(start, end), dates(later, '')], [], now), /Window 2/);
+  assert.match(tradeScheduleError([dates(start, end), dates(start, later)], [], now), /overlap/);
+  assert.match(tradeScheduleError([dates(start, end), dates(end, later), dates(end, later)], [], now), /Window 3.*overlap/);
 });
 
 test('leaderboard and management have separate routes even with a copied view parameter', () => {
@@ -49,9 +53,15 @@ test('leaderboard and management have separate routes even with a copied view pa
   assert.equal(resultsView('team-management', 'schedule', true, true), 'schedule');
 });
 
-test('a second window can be added after the published first window has closed', () => {
+test('new dates follow the last published close, rounded up to a whole IST minute', () => {
   const afterFirst = Date.parse('2027-03-30T10:00Z');
-  assert.equal(secondTradeDateError(end, '2027-04-01T18:00', later, afterFirst), '');
-  assert.match(secondTradeDateError(end, start, later, afterFirst), /overlap/);
-  assert.match(secondTradeDateError(end, end, '2027-03-29T18:00', afterFirst), /future/);
+  const first = dates('2027-03-16T00:00Z', '2027-03-27T12:30Z');
+  assert.equal(tradeScheduleError([dates('2027-04-01T18:00', later)], [first], afterFirst), '');
+  assert.match(tradeScheduleError([dates(start, later)], [first], afterFirst), /overlap/);
+  assert.match(tradeScheduleError([dates(end, '2027-03-29T18:00')], [first], afterFirst), /future/);
+  const second = dates('2027-04-01T12:30Z', '2027-04-15T12:30:01Z');
+  const published = [first, second];
+  assert.equal(nextTradeOpening(second.closesAt), '2027-04-15T18:01');
+  assert.match(tradeScheduleError([dates(later, '2027-04-16T18:00')], published, afterFirst), /Window 3.*overlap/);
+  assert.equal(tradeScheduleError([dates('2027-04-15T18:01', '2027-04-16T18:00')], published, afterFirst), '');
 });

@@ -1,7 +1,9 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { CalendarDaysIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
+import { CalendarDaysIcon, CheckCircleIcon, CheckIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
 import type { League } from './leagues';
-import { fixtureLabel, fixtureTeamLabel, kickoffLabel, useFixtures, type Fixture } from './useFixtures';
+import { fixtureLabel, fixtureTeamLabel, kickoffLabel, timeLabel, useFixtures, type Fixture } from './useFixtures';
+import { captainDeadline, defaultDeadlines, lockTime, opponents } from './pickDeadlines';
+import { displayWeeks } from './matchWeeks';
 import BoosterDeck from './BoosterDeck';
 import FixtureDetails from './FixtureDetails';
 import BoosterHistory from './BoosterHistory';
@@ -26,15 +28,6 @@ interface PickRequest {
   viceCaptainId?: string;
   booster?: Booster;
   matchNumber?: number;
-}
-
-function upcomingWeeks(first: string) {
-  const day = new Date(first);
-  return Array.from({ length: 52 }, () => {
-    const date = day.toISOString().slice(0, 10);
-    day.setUTCDate(day.getUTCDate() + 7);
-    return date;
-  });
 }
 
 export default function WeeklyPicks({ league, socket, team, roomId, hasFixtures }: Props) {
@@ -65,47 +58,56 @@ export default function WeeklyPicks({ league, socket, team, roomId, hasFixtures 
     const timer = window.setTimeout(() => refreshWeek(), Math.min(2147483647, Math.max(1000, next - Date.now() + 1000)));
     return () => window.clearTimeout(timer);
   }, [current, customEnd, socket.connection, schedule]);
-  if (!schedule || !team) return <p role="status">Loading booster cards…</p>;
+  if (!schedule || !team) return <p role="status">Loading weekly picks…</p>;
 
-  if (!schedule.boosterWeeks || !schedule.boosterMatches) return <p role="alert">Booster cards require the updated auction server.</p>;
+  if (!schedule.boosterWeeks || !schedule.boosterMatches) return <p role="alert">Weekly picks require the updated auction server.</p>;
   const { currentWeek, selections, boosterWeeks, boosterMatches } = schedule;
-  const matchWeeks = new Set(fixtures?.matches.map(match => match.weekStart).filter(day => day >= currentWeek));
+  const allMatches = fixtures?.matches ?? [];
+  const { captainMinutes, boosterMinutes } = fixtures?.deadlines ?? defaultDeadlines;
+  const now = fixtures?.now ?? 0;
   const assigned = Object.values(boosterWeeks);
   const reserved = new Set((Object.keys(boosterMatches) as Booster[]).map(card => boosterWeeks[card]));
-  const periods = schedule.weeks ?? [];
-  const options = periods.length ? periods.filter(w => w.start >= currentWeek).map(w => w.start) : [...new Set([
-    ...(matchWeeks.size ? [currentWeek, ...matchWeeks] : upcomingWeeks(currentWeek)), ...selections.map(s => s.weekStart), ...assigned, ...(week ? [week] : []),
-  ])].filter(day => day >= currentWeek).sort();
+  const periods = displayWeeks(allMatches, fixtures?.weeks ?? schedule.weeks);
+  const options = periods.map(w => w.start).filter(day => day >= currentWeek);
   const weekStart = options.includes(week) ? week : options[0] ?? currentWeek;
   const finished = periods.length > 0 && options.length === 0;
   const saved = selections.find(s => s.weekStart === weekStart);
-  const available = fixtures?.matches.filter(m => m.weekStart === weekStart && Date.parse(m.startsAt) > fixtures.now) ?? [];
-  const unavailable = !hasFixtures ? 'Season boosters need a published match schedule for this league.'
-    : !fixtures ? 'Loading matches…' : fixtures.error ? 'Schedule unavailable. Refresh before locking a card.'
-    : !available.length ? 'No upcoming matches this week. Choose a week marked “Matches”.' : '';
+  const matches = allMatches.filter(m => m.weekStart === weekStart);
+  const deadline = captainDeadline(matches, captainMinutes);
+  const locked = now >= deadline;
+  const unavailable = !hasFixtures ? 'Weekly picks need a published match schedule for this league.'
+    : !fixtures ? 'Loading matches…' : fixtures.error ? 'Schedule unavailable. Refresh before making picks.'
+    : !matches.length ? 'No matches scheduled for this week.' : '';
   const owned = (id: string) => team.players.some(player => player.id === id);
   const missing = new Set(selections.filter(s => !owned(s.captainId) || !owned(s.viceCaptainId)).map(s => s.weekStart));
+  const justSaved = confirmed && request?.weekStart === weekStart;
+  const submit = (payload: PickRequest) => { setRequest(payload); publish('save-picks', payload); };
+  const squadKey = [weekStart, ...team.players.map(p => p.id)].join('/');
 
   return (
     <section className="booster-deck" id="weekly-picks" aria-labelledby="booster-title">
       <div className="booster-heading">
         <div>
           <span>{team.name}</span>
-          <h2 id="booster-title">Booster <em>cards</em></h2>
+          <h2 id="booster-title">Weekly <em>picks</em></h2>
         </div>
-        {!finished && <div className="booster-week">
+        {options.length > 0 && <div className="booster-week">
           <BoosterPicker label="Choose a match week · IST" value={weekStart}
             onChoose={day => { setRequest(undefined); setWeek(day === currentWeek ? '' : day); }}
-            choices={options.map(day => ({
-              value: day,
-              label: weekTitle(day, periods),
-              hint: [
-                day === currentWeek && 'This week',
-                fixtures?.matches.some(m => m.weekStart === day && Date.parse(m.startsAt) > fixtures.now) && 'Matches',
-                missing.has(day) ? 'Update picks' : selections.some(s => s.weekStart === day) && 'Saved',
-                reserved.has(day) ? 'Card locked' : assigned.includes(day) && 'Choose a match',
-              ].filter(Boolean).join(' · '),
-            }))}>
+            choices={options.map(day => {
+              const weekMatches = allMatches.filter(m => m.weekStart === day);
+              const closed = now >= captainDeadline(weekMatches, captainMinutes);
+              return {
+                value: day,
+                label: weekTitle(day, periods),
+                hint: [
+                  day === currentWeek && 'This week',
+                  !weekMatches.length ? 'No matches' : closed ? 'Captains locked'
+                    : missing.has(day) ? 'Update picks' : selections.some(s => s.weekStart === day) && 'Picks saved',
+                  reserved.has(day) ? 'Card locked' : assigned.includes(day) && 'Choose a match',
+                ].filter(Boolean).join(' · '),
+              };
+            })}>
             <CalendarDaysIcon aria-hidden="true" />
             <span className="booster-description">
               <small>{weekStart === currentWeek ? 'This week' : 'Match week'} · IST</small>
@@ -114,14 +116,18 @@ export default function WeeklyPicks({ league, socket, team, roomId, hasFixtures 
           </BoosterPicker>
         </div>}
       </div>
-      {missing.size > 0 && <p className="booster-warning">Your squad changed. Review the weeks marked “Update picks”.</p>}
-      {finished ? <p>All scheduled weeks have ended.</p> : team.players.length === 0 ? <p>You need players in your squad to use booster cards.</p> :
-        <WeekForm key={[weekStart, saved?.captainId, saved?.viceCaptainId, ...assigned, ...Object.values(boosterMatches), ...team.players.map(p => p.id)].join('/')}
-          league={league} team={team} week={weekStart} schedule={schedule}
-          submit={payload => { setRequest(payload); publish('save-picks', payload); }}
-          justSaved={confirmed && request?.weekStart === weekStart}
-          savedMatch={request?.matchNumber}
-          available={available} unavailable={unavailable} hasFixtures={hasFixtures} />}
+      {finished ? <p>All scheduled weeks have ended.</p> : team.players.length === 0 ? <p>You need players in your squad to make weekly picks.</p> : (
+        <>
+          <CaptainPicks key={[squadKey, saved?.captainId, saved?.viceCaptainId, locked].join('/')}
+            team={team} week={weekStart} matches={matches} unavailable={unavailable} submit={submit}
+            schedule={schedule} locked={locked} deadline={deadline} weekLabel={weekTitle(weekStart, periods)}
+            justSaved={justSaved && !!request?.captainId} />
+          <SeasonPicks key={[squadKey, ...assigned, ...Object.values(boosterMatches)].join('/')}
+            team={team} week={weekStart} matches={matches} unavailable={unavailable} submit={submit}
+            schedule={schedule} league={league} now={now} minutes={boosterMinutes}
+            justSaved={justSaved && !!request?.booster} savedMatch={request?.matchNumber} />
+        </>
+      )}
       <BoosterHistory weeks={periods} history={schedule.history} currentWeek={currentWeek} matches={fixtures?.matches} />
     </section>
   );
@@ -150,126 +156,202 @@ function MatchSquad({ match, players }: { match: Fixture; players: Player[] }) {
   );
 }
 
-function WeekForm({ league, team, week, schedule, submit, justSaved, savedMatch, available, unavailable, hasFixtures }: {
-  league: League;
+const cardScope: Record<Booster, string> = {
+  DOUBLE_POWER: 'All your players',
+  INDIAN_WARRIOR: 'Only your Indian players',
+  OVERSEAS_STARS: 'Only your overseas players',
+};
+
+function CardConfirmation({ card, match }: { card: Booster; match: Fixture }) {
+  return (
+    <div className="booster-review">
+      <label className="booster-confirm">
+        <span className="booster-check">
+          <input type="checkbox" required />
+          <CheckIcon aria-hidden="true" />
+        </span>
+        <span>
+          <strong>Use {boosterNames[card]} for Match {match.matchNumber}</strong>
+          <small>Once you save, you can’t change the match or reuse this card.</small>
+        </span>
+      </label>
+      <details className="booster-example">
+        <summary>How points double <ChevronDownIcon aria-hidden="true" /></summary>
+        <p>{cardScope[card]} get double points in Match {match.matchNumber}. Here’s what happens with 10 base points.</p>
+        <table aria-label="Example scores for 10 base points">
+          <thead><tr><th scope="col">Role</th><th scope="col">Usual points</th><th scope="col">With card</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Captain</th><td>20</td><td>40</td></tr>
+            <tr><th scope="row">Vice-captain</th><td>15</td><td>30</td></tr>
+            <tr><th scope="row">Other player</th><td>10</td><td>20</td></tr>
+          </tbody>
+        </table>
+      </details>
+    </div>
+  );
+}
+
+interface PickFormProps {
   team: TeamWithPlayers;
   week: string;
   schedule: Schedule;
+  matches: Fixture[];
+  unavailable: string;
   submit: (request: PickRequest) => void;
   justSaved: boolean;
-  savedMatch?: number;
-  available: Fixture[];
-  unavailable: string;
-  hasFixtures: boolean;
+}
+
+function CaptainPicks({ team, week, schedule, matches, unavailable, submit, justSaved, locked, deadline, weekLabel }: PickFormProps & {
+  locked: boolean;
+  deadline: number;
+  weekLabel: string;
 }) {
-  const { selections, boosterWeeks, currentWeek } = schedule;
-  const saved = selections.find(s => s.weekStart === week);
+  const saved = schedule.selections.find(s => s.weekStart === week);
   const owned = (id?: string) => team.players.find(p => p.id === id);
-  const [captain, setCaptain] = useState(team.players.length < 2 ? '' : owned(saved?.captainId)?.id ?? '');
-  const [vice, setVice] = useState(team.players.length < 2 ? '' : owned(saved?.viceCaptainId)?.id ?? '');
-  const [special, setSpecial] = useState<Booster>();
-  const [matchId, setMatchId] = useState('');
-  const target = available.find(m => String(m.matchNumber) === matchId);
-  const weekTeams = new Set(available.flatMap(match => [match.teamOne, match.teamTwo]));
-  const weeklyPlayers = hasFixtures ? team.players.filter(player => weekTeams.has(franchise(player))) : team.players;
-  const inMatch = (match: Fixture) => weeklyPlayers.filter(player =>
-    [match.teamOne, match.teamTwo].includes(franchise(player)));
-  const candidates = target ? inMatch(target) : weeklyPlayers;
-  const locked = schedule.history?.find(row => row.weekStart === week && row.matchNumber != null);
-  const changed = team.players.length >= 2 &&
-    (captain !== (owned(saved?.captainId)?.id ?? '') || vice !== (owned(saved?.viceCaptainId)?.id ?? ''));
-  const validPair = !!captain && !!vice && captain !== vice;
-  const validChanges = validPair && weeklyPlayers.some(p => p.id === captain) && weeklyPlayers.some(p => p.id === vice);
-  const canSave = special ? !!target && ((!changed && validPair) || validChanges || (!captain && !vice))
-    : changed && validChanges;
+  const initialCaptain = owned(saved?.captainId)?.id ?? '';
+  const initialVice = owned(saved?.viceCaptainId)?.id ?? '';
+  const [captain, setCaptain] = useState(initialCaptain);
+  const [vice, setVice] = useState(initialVice);
+  const candidates = team.players.flatMap(player => {
+    const rivals = opponents(matches, franchise(player)).map(fixtureTeamLabel);
+    if (!rivals.length) return [];
+    return [{ player, rivals }];
+  });
+  const changed = captain !== initialCaptain || vice !== initialVice;
+  const disabled = locked || !!unavailable || candidates.length < 2;
+  const selectable = (value: string) => candidates.some(({ player }) => player.id === value);
+  const canSave = !disabled && changed && captain !== vice && selectable(captain) && selectable(vice);
+  const warning = unavailable || (locked ? 'The deadline has passed. Captain and vice-captain picks are closed for this week.'
+    : candidates.length < 2 ? 'You need two squad players with matches this week.'
+    : saved && (!initialCaptain || !initialVice) ? 'Your squad changed. Choose a new pair for this week.' : '');
 
   return (
-    <form onSubmit={event => {
+    <form className="booster-group" onSubmit={event => {
       event.preventDefault();
-      if (!canSave) return;
-      submit({
-        weekStart: week,
-        ...(validPair && changed ? { captainId: captain, viceCaptainId: vice } : {}),
-        booster: special,
-        matchNumber: special ? target?.matchNumber : undefined,
-      });
+      if (canSave) submit({ weekStart: week, captainId: captain, viceCaptainId: vice });
     }}>
-      <div className="booster-group">
-        <h3>Weekly picks <small>Every week</small></h3>
-        <p>{team.players.length < 2 ? 'You need two players to choose captains.'
-          : hasFixtures && !available.length ? unavailable
-          : weeklyPlayers.length < 2 ? 'Fewer than two players in your squad have a match left this week.'
-          : target ? 'Showing ' + candidates.length + ' players from ' + target.teamOne + ' and ' + target.teamTwo
-            + '. Deselect the booster to see all weekly choices.'
-          : hasFixtures ? 'Choose two players from teams with an upcoming match this week.'
-          : 'Select each card to pick two different players from your squad.'}</p>
-        <div className="booster-roles">
-          {([
-            { title: 'Captain', badge: 'C', multiplier: '2×', value: captain, choose: setCaptain, other: vice },
-            { title: 'Vice-captain', badge: 'VC', multiplier: '1.5×', value: vice, choose: setVice, other: captain },
-          ] as const).map(({ title, badge, multiplier, value, choose, other }) => (
-            <BoosterPicker key={badge} label={'Choose a ' + title.toLowerCase()} value={value}
-              disabled={weeklyPlayers.length < 2 || !candidates.length} onChoose={choose}
-              choices={[
-                ...candidates.map(player => ({
-                  value: player.id,
-                  label: player.name,
-                  hint: player.id === other ? 'Already your ' + (badge === 'C' ? 'vice-captain' : 'captain') : [player.franchise, player.role].filter(Boolean).join(' · '),
-                  disabled: player.id === other,
-                })),
-                ...(value ? [{ value: '', label: 'Clear selection' }] : []),
-              ]}>
-              <span className="booster-symbol" aria-hidden="true">{badge}</span>
-              <span className="booster-description">
-                <strong>{title} <b>{multiplier}</b></strong>
-                <span>{owned(value)?.name ?? 'Not selected'}</span>
-                {value && !candidates.some(player => player.id === value) && (
-                  <small>{target ? 'Outside this match' : 'No upcoming match this week'}</small>
-                )}
-              </span>
-            </BoosterPicker>
-          ))}
-        </div>
+      <h3>Captain and vice-captain
+        {matches.length > 0 && <small>{locked ? 'Closed' : 'Pick by'} {timeLabel(deadline)}</small>}
+      </h3>
+      <p>Pick two players from teams playing this week to earn captain and vice-captain bonus points.</p>
+      {warning && <p className="booster-warning" role="status">{warning}</p>}
+      <div className="booster-roles">
+        {([
+          { title: 'Captain', badge: 'C', multiplier: '2×', value: captain, choose: setCaptain, other: vice },
+          { title: 'Vice-captain', badge: 'VC', multiplier: '1.5×', value: vice, choose: setVice, other: captain },
+        ] as const).map(({ title, badge, multiplier, value, choose, other }) => (
+          <BoosterPicker key={badge} label={'Choose a ' + title.toLowerCase()} value={value}
+            disabled={disabled} onChoose={choose}
+            choices={[
+              ...candidates.map(({ player, rivals }) => ({
+                value: player.id,
+                label: (
+                  <span className="pick-player">
+                    <span>
+                      {player.name}
+                      <small>{[player.franchise, player.role].filter(Boolean).join(' · ')}</small>
+                      {player.id === other && <small>Already your {badge === 'C' ? 'vice-captain' : 'captain'}</small>}
+                    </span>
+                    <span className="pick-opponents">
+                      {rivals.length} {rivals.length === 1 ? 'match' : 'matches'}
+                      <small>vs {rivals.join(', ')}</small>
+                    </span>
+                  </span>
+                ),
+                disabled: player.id === other,
+              })),
+              ...(value ? [{ value: '', label: 'Clear selection' }] : []),
+            ]}>
+            <span className="booster-symbol" aria-hidden="true">{badge}</span>
+            <span className="booster-description">
+              <strong>{title} <b>{multiplier}</b></strong>
+              <span>{owned(value)?.name ?? 'Not selected'}</span>
+              {value && !selectable(value) && !unavailable && <small>No match this week</small>}
+            </span>
+          </BoosterPicker>
+        ))}
       </div>
-      <BoosterDeck weeks={boosterWeeks} matches={schedule.boosterMatches} week={week} currentWeek={currentWeek}
-        unavailable={unavailable} selected={special} onSelect={card => { setSpecial(card); setMatchId(''); }} />
-      {(changed || special) ? (
-        <div className="booster-controls">
-          {special && (
-            <BoosterPicker label="Choose one match from this week" value={target ? matchId : ''}
-              disabled={!available.length} onChoose={setMatchId}
-              choices={available.map(match => {
-                const players = inMatch(match);
-                return {
-                  value: String(match.matchNumber),
-                  label: <span className="fixture-row"><FixtureDetails league={league} match={match} /></span>,
-                  hint: players.length + (players.length === 1 ? ' player in your squad' : ' players in your squad'),
-                  preview: <MatchSquad match={match} players={players} />,
-                };
-              })}>
-              <span className="booster-symbol"><CalendarDaysIcon aria-hidden="true" /></span>
-              <span className="booster-description">
-                <small>{boosterNames[special]} · One match only</small>
-                <strong>{target ? fixtureLabel(target) : 'Choose one match from this week'}</strong>
-                {target && <span>{kickoffLabel(target)}</span>}
-              </span>
-            </BoosterPicker>
-          )}
-          {(special || locked) && <p>For the boosted match only, eligible captains earn 4×, vice-captains 3× and other eligible players 2×.</p>}
-          {special && target && <label key={[special, target.matchNumber, target.startsAt, target.teamOne, target.teamTwo].join('/')} className="booster-confirm">
-            <input type="checkbox" required />
-            <span>Lock <strong>{boosterNames[special]}</strong> for {fixtureLabel(target)} on {kickoffLabel(target)}. I can’t move or reuse this card.</span>
-          </label>}
-          <div className="booster-save">
-            <p>{special && !target ? 'Choose one match or deselect the card.'
-              : !canSave ? 'Choose two different players with upcoming matches this week.'
-              : special ? 'Weekly picks still apply to the rest of the week.' : 'Changes apply to matches that start after you save.'}</p>
-            <button type="submit" disabled={!canSave}>{special ? 'Save & lock card' : 'Save weekly picks'}</button>
-          </div>
+      {changed && !disabled ? (
+        <div className="booster-save">
+          {!canSave && <p>Choose two different players who have matches scheduled this week.</p>}
+          <button type="submit" disabled={!canSave}>Save weekly picks</button>
         </div>
       ) : justSaved && (
-        <div className="booster-controls booster-save" role="status">
-          <span><CheckCircleIcon aria-hidden="true" />{savedMatch ? 'Saved · Booster locked to match ' + savedMatch : 'Saved for ' + weekTitle(week, schedule.weeks)}</span>
+        <div className="booster-save" role="status">
+          <span><CheckCircleIcon aria-hidden="true" />Saved for {weekLabel}</span>
+        </div>
+      )}
+    </form>
+  );
+}
+
+function SeasonPicks({ team, week, schedule, matches, unavailable, submit, justSaved, league, now, minutes, savedMatch }: PickFormProps & {
+  league: League;
+  now: number;
+  minutes: number;
+  savedMatch?: number;
+}) {
+  const [special, setSpecial] = useState<Booster>();
+  const [matchId, setMatchId] = useState('');
+  const options = matches.map(match => {
+    const players = team.players.filter(p => [match.teamOne, match.teamTwo].includes(franchise(p)));
+    const deadline = lockTime(match, minutes);
+    const reason = !players.length ? 'No players in your squad' : now >= deadline ? 'Deadline passed' : '';
+    return { match, players, deadline, reason };
+  });
+  const selected = options.find(option => String(option.match.matchNumber) === matchId);
+  const target = selected && !selected.reason ? selected.match : undefined;
+
+  return (
+    <form className="booster-group" onSubmit={event => {
+      event.preventDefault();
+      if (special && target) submit({ weekStart: week, booster: special, matchNumber: target.matchNumber });
+    }}>
+      <BoosterDeck weeks={schedule.boosterWeeks} matches={schedule.boosterMatches} week={week} currentWeek={schedule.currentWeek}
+        unavailable={unavailable} selected={special} onSelect={card => { setSpecial(card); setMatchId(''); }} />
+      {special ? (
+        <div className="booster-controls">
+          <BoosterPicker label="Choose one match from this week" value={target ? matchId : ''}
+            disabled={!matches.length} onChoose={setMatchId}
+            choices={options.map(({ match, players, reason, deadline }) => {
+              const count = players.length + (players.length === 1 ? ' player in your squad' : ' players in your squad');
+              return {
+                value: String(match.matchNumber),
+                label: <span className="fixture-row"><FixtureDetails league={league} match={match} /></span>,
+                hint: players.length === 0 ? count
+                  : count + ' · ' + (now >= deadline ? 'Deadline passed' : 'Use by ' + timeLabel(deadline)),
+                disabled: !!reason,
+                preview: <MatchSquad match={match} players={players} />,
+              };
+            })}>
+            <span className="booster-symbol"><CalendarDaysIcon aria-hidden="true" /></span>
+            <span className="booster-description">
+              <small>{boosterNames[special]} · One match only</small>
+              <strong>{target ? fixtureLabel(target) : 'Choose one match from this week'}</strong>
+              {target && <span>{kickoffLabel(target)} · Use by {timeLabel(lockTime(target, minutes))}</span>}
+            </span>
+          </BoosterPicker>
+          {selected?.reason && options.some(option => !option.reason) && <p className="booster-warning" role="status">{selected.reason} for Match {matchId}.</p>}
+          {matches.length > 0 && options.every(option => option.reason) && (
+            <p className="booster-warning" role="status">
+              {options.every(option => now >= option.deadline)
+                ? 'The booster deadlines have passed for this week. Choose a future week.'
+                : 'Your squad has no players in the matches still open this week.'}
+            </p>
+          )}
+          {target && (
+            <>
+              <CardConfirmation key={[special, target.matchNumber, target.startsAt, target.teamOne, target.teamTwo].join('/')}
+                card={special} match={target} />
+              <div className="booster-save">
+                <button type="submit">Save & lock card</button>
+              </div>
+            </>
+          )}
+        </div>
+      ) : justSaved && (
+        <div className="booster-save" role="status">
+          <span><CheckCircleIcon aria-hidden="true" />Booster locked to Match {savedMatch}</span>
         </div>
       )}
     </form>

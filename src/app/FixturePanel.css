@@ -172,3 +172,13 @@
   .week-editor .week-row input { padding: 9px 5px; font-size: .85rem; }
   .week-editor .week-row small { margin: 0; }
 }
+
+.deadline-editor fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.deadline-editor label { grid-template-rows: auto 1fr auto; }
+.deadline-editor label:last-child { grid-column: auto; }
+.deadline-editor label strong { color: var(--accent-strong); font-size: .96rem; }
+.deadline-editor input { margin-top: 5px; }
+.deadline-editor .fixture-actions button:first-child { margin-right: auto; }
+@media (max-width: 620px) {
+  .deadline-editor fieldset { grid-template-columns: minmax(0, 1fr); }
+}

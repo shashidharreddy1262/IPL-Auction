@@ -1,31 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowPathIcon, PauseIcon, PlayIcon } from '@heroicons/react/24/solid';
-import { formatPriceCr, getNextBid, getNextBidIncrement } from '../utils/auction';
+import { formatPriceCr, getNextBid } from '../utils/auction';
 import type { League } from './leagues';
 import Jersey from './Jersey';
 import { playerOptions } from './practice';
 
 const rivals = ['Blue Falcons', 'Royal Strikers', 'City Kings'];
-const basePrice = 0.5;
-// Start close to each change so a single practice bid demonstrates the next increment.
-const bands = [
-  { label: 'Below ₹1 Cr', prices: [0.95, 0.9, 0.85] },
-  { label: 'From ₹1 Cr', prices: [4.9, 4.8, 4.7] },
-  { label: 'From ₹5 Cr', prices: [9.8, 9.6, 9.4] },
-  { label: 'From ₹10 Cr', prices: [10, 9.8, 9.6] },
+const openingBids = [
+  { team: rivals[0], price: 18 },
+  { team: rivals[1], price: 17.75 },
+  { team: rivals[2], price: 17.5 },
 ];
 
-function openingBids(band: typeof bands[number]) {
-  return band.prices.map((price, index) => ({ price, team: rivals[index] }));
-}
-
 export default function BidPreview({ league }: { league: League }) {
+  const basePrice = league === 'IPL' ? 2 : 0.5;
   const preview = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
-  const [bids, setBids] = useState(() => openingBids(bands[0]));
+  const [bids, setBids] = useState(openingBids);
   const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const top = bids[0];
-  const increment = getNextBidIncrement(top.price);
   const next = Number(getNextBid(top.price, basePrice).toFixed(2));
   const leading = top.team === 'You';
   const sold = bids.length >= 10 || (leading && bids.length >= 7);
@@ -47,7 +40,7 @@ export default function BidPreview({ league }: { league: League }) {
 
   function bid() {
     if (sold) {
-      setBids(openingBids(bands[0]));
+      setBids(openingBids);
     } else {
       setBids([{ team: leading ? rival : 'You', price: next }, ...bids]);
     }
@@ -64,11 +57,11 @@ export default function BidPreview({ league }: { league: League }) {
       </div>
       <div className="demo-content">
         <div className="demo-player">
-          {league === 'WPL' ? <Jersey label="SHAH" mark="18" color="#7944cd" /> : <Jersey label="KOHLI" mark="18" />}
+          {league === 'WPL' ? <Jersey label="MANDHANA" mark="18" color="#7944cd" /> : <Jersey label="KOHLI" mark="18" />}
           <div>
             <strong>{playerOptions[league][0]}</strong>
             <p>Batter · India</p>
-            <small>Base price · ₹50 lakh</small>
+            <small>Base price · ₹{basePrice >= 1 ? basePrice + ' crore' : basePrice * 100 + ' lakh'}</small>
           </div>
         </div>
         <div className="demo-price">
@@ -76,7 +69,6 @@ export default function BidPreview({ league }: { league: League }) {
             <span>{sold ? 'Sold for' : 'Current bid'}</span>
             <strong key={bids.length}>{formatPriceCr(top.price)}</strong>
             <p>{sold ? (leading ? 'You won this bid!' : top.team + ' won') : leading ? 'You’re leading' : top.team + ' lead'}</p>
-            {!sold && <small>Next bid +₹{Math.round(increment * 100)} lakh</small>}
           </div>
           <button type="button" onClick={bid} disabled={!sold && leading && !paused}>
             {sold ? <><ArrowPathIcon />Replay demo</> : leading && !paused ? 'Highest bidder'
@@ -91,18 +83,6 @@ export default function BidPreview({ league }: { league: League }) {
             ))}
           </ol>
         </div>
-      </div>
-      <div className="bid-bands" role="group" aria-label="Try a bid range">
-        <p>Pick a range to pause the demo and take turns with a rival.</p>
-        {bands.map(band => {
-          const step = getNextBidIncrement(band.prices[0]);
-          return (
-            <button key={band.label} type="button" aria-pressed={increment === step}
-              onClick={() => { setPaused(true); setBids(openingBids(band)); }}>
-              {band.label}<b>+₹{Math.round(step * 100)} lakh</b>
-            </button>
-          );
-        })}
       </div>
     </div>
   );

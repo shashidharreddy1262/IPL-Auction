@@ -18,7 +18,9 @@ export default function Jersey({ label, mark, color = '#2464d1' }: { label: stri
       <path d="M40 57 30 35 37 67 34 146 45 147ZM120 57 130 35 123 67 126 146 115 147Z" fill="#0d286f" opacity=".7" />
       <path d="M6 51 31 66M154 51 129 66M54 12Q80 47 106 12" fill="none" stroke="#ffbc58" strokeWidth="5" />
       <path d="m31 21 19-5m79 5-19-5" stroke="#c2deff" strokeWidth="3" />
-      <text x="80" y="62" textAnchor="middle" fill="white" fontSize="12" fontWeight="750" letterSpacing="2">{label}</text>
+      <text x="80" y="62" textAnchor="middle" fill="white" fontSize="12" fontWeight="750"
+        letterSpacing={label.length > 8 ? 0.5 : 2} textLength={label.length > 8 ? 78 : undefined}
+        lengthAdjust="spacingAndGlyphs">{label}</text>
       <text x="80" y="114" textAnchor="middle" fill="white" fontSize="54" fontWeight="850" letterSpacing="-3">{mark}</text>
     </svg>
   );

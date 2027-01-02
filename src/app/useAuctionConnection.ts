@@ -26,7 +26,7 @@ export interface TradeOffer {
 export interface TradeBoard {
   window: {
     phase: 'PRE_SEASON' | 'WAITING' | 'CONFIRM_FINISH' | 'MID_SEASON' | 'CLOSED' | 'NO_SCHEDULE'
-      | 'AWAITING_SETUP' | 'SCHEDULED' | 'FIRST_WINDOW' | 'SECOND_WINDOW';
+      | 'AWAITING_SETUP' | 'SCHEDULED' | 'FIRST_WINDOW' | 'SECOND_WINDOW' | 'OPEN';
     intervals: { opensAt: string; closesAt: string }[];
     opensAt: string | null;
     closesAt: string | null;
