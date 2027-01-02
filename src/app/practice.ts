@@ -1,6 +1,24 @@
+export const roomSetupSteps = [
+  ['Create your room', [
+    'Sign in with Google. Enter your name.',
+    'Set team count, squad limits and purse.',
+    'Click Create Room for a unique code.',
+  ]],
+  ['Invite your friends', [
+    'Share your room link or code.',
+    'Friends sign in and enter the code.',
+    'Each picks a unique team name.',
+  ]],
+  ['Start together', [
+    'Once everyone joins, the auctioneer',
+    'starts the auction. Place your bids',
+    'as players come up one at a time.',
+  ]],
+] as const;
+
 export const playerOptions = {
-  IPL: ['Virat Kohli', 'Kabir Rao', 'Rishi Das'],
-  WPL: ['Anaya Shah', 'Meera Rao', 'Tara Das'],
+  IPL: ['Virat Kohli', 'Jasprit Bumrah', 'Vaibhav Suryavanshi'],
+  WPL: ['Smriti Mandhana', 'Deepti Sharma', 'Shafali Verma'],
 };
 
 const prices = [10, 6, 2];

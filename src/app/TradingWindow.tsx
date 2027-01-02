@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
-import { indiaDateTime, secondTradeDateError, tradeDateError } from './roomAccess';
-import { useId, useRef, useState } from 'react';
+import { indiaDateTime, nextTradeOpening, tradeScheduleError, type TradingDates } from './roomAccess';
+import { Fragment, useId, useRef, useState } from 'react';
 import {
-  ArrowDownLeftIcon, ArrowUpRightIcon, ArrowsRightLeftIcon, ChevronDownIcon, ClockIcon,
-  MagnifyingGlassIcon, MinusIcon, PlusIcon, UserGroupIcon,
+  ArrowDownLeftIcon, ArrowUpRightIcon, ArrowsRightLeftIcon, CheckIcon, ChevronDownIcon, ClockIcon, XMarkIcon,
+  MagnifyingGlassIcon, PlusIcon, UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import TeamPicker from './BoosterPicker';
 import ScheduleDatePicker from './ScheduleDatePicker';
@@ -28,7 +28,7 @@ const time = new Intl.DateTimeFormat('en-IN', {
 });
 const indiaTime = (date: string | null) => date ? time.format(new Date(date)) + ' IST' : '';
 const labels = {
-  PENDING: 'Pending', ACCEPTED: 'Swapped', DECLINED: 'Declined',
+  PENDING: 'Pending', ACCEPTED: 'Traded', DECLINED: 'Declined',
   WITHDRAWN: 'Withdrawn', EXPIRED: 'Expired',
 };
 
@@ -36,81 +36,86 @@ function windowText({ phase, opensAt, closesAt, intervals, match35Start, match36
   switch (phase) {
     case 'AWAITING_SETUP': return 'Trading is closed until the auctioneer publishes the dates.';
     case 'SCHEDULED': return 'Trading opens ' + indiaTime(opensAt) + '.';
-    case 'FIRST_WINDOW': return 'Trading closes ' + indiaTime(closesAt) + '.';
-    case 'SECOND_WINDOW': return 'The second trading window closes ' + indiaTime(closesAt) + '.';
+    case 'FIRST_WINDOW':
+    case 'SECOND_WINDOW':
+    case 'OPEN': return 'Trading closes ' + indiaTime(closesAt) + '.';
     case 'PRE_SEASON': return 'Pre-season trading closes ' + indiaTime(closesAt) + '.';
     case 'WAITING': return 'Trading is closed until match 35 finishes. It starts ' + indiaTime(match35Start) + '.';
     case 'CONFIRM_FINISH': return 'Waiting for the auctioneer to confirm match 35 has ended. Trading closes at ' + indiaTime(match36Start) + '.';
     case 'MID_SEASON': return 'Mid-season trading closes when match 36 starts at ' + indiaTime(closesAt) + '.';
-    case 'CLOSED': return intervals?.length === 1
-      ? 'The first trading window has closed.' : 'Trading has closed for this season.';
+    case 'CLOSED': return intervals?.length ? 'Trading is currently closed.' : 'Trading has closed for this season.';
     case 'NO_SCHEDULE': return 'Trading is closed. The fixture schedule is incomplete.';
   }
 }
 
-function TradeSetup({ socket, firstClose }: Pick<Props, 'socket'> & { firstClose?: string }) {
-  const [second, setSecond] = useState(false);
+function newWindow(after = ''): TradingDates {
+  const start = Math.max(Date.now(), after ? Date.parse(after + '+05:30') : 0);
+  return { opensAt: indiaDateTime(start), closesAt: indiaDateTime(start + 7 * 86400000) };
+}
+
+function TradeSetup({ socket, published }: Pick<Props, 'socket'> & { published: TradingDates[] }) {
+  const [drafts, setDrafts] = useState<TradingDates[]>(() => published.length ? [] : [newWindow()]);
   const [error, setError] = useState('');
-  const [now, setNow] = useState(Date.now);
-  if (firstClose && !second) {
+  const lastClose = published.at(-1)?.closesAt;
+  const earliest = nextTradeOpening(lastClose);
+
+  if (!drafts.length) {
     return (
       <div>
-        <button type="button" className="trade-primary" onClick={() => {
-          setNow(Date.now());
-          setSecond(true);
-        }}>+ Add second window</button>
+        <button type="button" className="trade-primary" onClick={() => setDrafts([newWindow(earliest)])}>
+          <PlusIcon aria-hidden="true" />Add trading window
+        </button>
       </div>
     );
   }
-  // The date inputs use whole minutes. Round up so the windows never overlap.
-  const earliest = firstClose ? Math.ceil(Date.parse(firstClose) / 60000) * 60000 : undefined;
-  const firstEnd = earliest === undefined ? undefined : indiaDateTime(earliest);
-  const suggestedStart = Math.max(earliest ?? now, now);
+
+  function update(index: number, dates: Partial<TradingDates>) {
+    setDrafts(current => current.map((item, i) => i === index ? { ...item, ...dates } : item));
+    setError('');
+  }
 
   return (
     <form className="trade-setup" onSubmit={event => {
       event.preventDefault();
-      const data = new FormData(event.currentTarget);
-      const field = (name: string) => String(data.get(name) ?? '');
-      const start = field('tradeOpensAt');
-      const end = field('tradeClosesAt');
-      const next = field('secondTradeOpensAt');
-      const last = field('secondTradeClosesAt');
-      if (second && (!next || !last)) return setError('Choose both dates for the second trading window.');
-      const problem = firstEnd
-        ? secondTradeDateError(firstEnd, next, last)
-        : tradeDateError(start, end, next, last);
+      const problem = tradeScheduleError(drafts, published);
       if (problem) return setError(problem);
-      socket.publish('schedule-trading', {
-        tradeOpensAt: start || undefined, tradeClosesAt: end || undefined,
-        secondTradeOpensAt: next || undefined, secondTradeClosesAt: last || undefined,
-      });
+      socket.publish('schedule-trading', { windows: drafts });
     }}>
       <div>
-        <h3>{firstClose ? 'Add second window' : 'Set trading dates'}</h3>
-        <p>{firstClose
-          ? 'The second window can open when the first closes or any time after. All times are in IST.'
-          : 'All times are in IST. Keep the opening time as shown to start trading immediately.'}</p>
+        <h3>{published.length ? 'Add trading windows' : 'Set trading dates'}</h3>
+        <p>{lastClose ? 'The last published window ends on ' + indiaTime(lastClose) + '. '
+          : 'All times are in IST. Keep the opening time as shown to start trading immediately. '}
+          Each window can open when the previous one closes or later.</p>
       </div>
-      {!firstClose && <>
-        <ScheduleDatePicker label="Opens" name="tradeOpensAt" defaultValue={indiaDateTime(now)} onApply={() => setError('')} />
-        <ScheduleDatePicker label="Closes" name="tradeClosesAt" defaultValue={indiaDateTime(now + 7 * 86400000)} onApply={() => setError('')} />
-      </>}
-      {second && <>
-        <ScheduleDatePicker label="Second window opens" name="secondTradeOpensAt" min={firstEnd}
-          defaultValue={firstClose ? indiaDateTime(suggestedStart) : undefined} onApply={() => setError('')} />
-        <ScheduleDatePicker label="Second window closes" name="secondTradeClosesAt"
-          defaultValue={firstClose ? indiaDateTime(suggestedStart + 7 * 86400000) : undefined} onApply={() => setError('')} />
-      </>}
-      <div>
-        <button type="button" aria-expanded={second} onClick={() => { setSecond(!second); setError(''); }}>
-          {firstClose ? 'Cancel' : second ? 'Remove second window' : '+ Add second window'}
-        </button>
+      {drafts.map(({ opensAt, closesAt }, index) => {
+        const title = 'Window ' + (published.length + index + 1);
+        return (
+          <Fragment key={index}>
+            <ScheduleDatePicker label={title + ' opens'} min={index ? drafts[index - 1].closesAt : earliest}
+              value={opensAt} onApply={value => update(index, { opensAt: value })} />
+            <ScheduleDatePicker label={title + ' closes'} min={opensAt}
+              value={closesAt} onApply={value => update(index, { closesAt: value })} />
+          </Fragment>
+        );
+      })}
+      <div className="trade-actions">
+        <button type="button" onClick={() => {
+          setDrafts([...drafts, newWindow(drafts.at(-1)?.closesAt)]);
+          setError('');
+        }}><PlusIcon width={17} height={17} aria-hidden="true" />Add another window</button>
+        {drafts.length > 1 && <button type="button" onClick={() => {
+          setDrafts(drafts.slice(0, -1));
+          setError('');
+        }}>Remove last window</button>}
+        {published.length > 0 && <button type="button" onClick={() => {
+          setDrafts([]);
+          setError('');
+        }}>Cancel</button>}
       </div>
       {error && <p role="alert">{error}</p>}
       <div className="trade-preview">
-        <p>Published dates are final. {second ? 'Two windows are allowed per season.' : 'You can add a second window later.'}</p>
-        <button type="submit" className="trade-primary">{firstClose ? 'Publish second window' : 'Publish trading dates'}</button>
+        <p>Published dates are final. You can add more windows later.</p>
+        <button type="submit" className="trade-primary">Publish trading dates</button>
       </div>
     </form>
   );
@@ -148,7 +153,6 @@ function PlayerList({ title, team, chosen, setChosen, incoming }: {
       <div className="trade-players">
         {players.map(player => {
           const selected = chosen.includes(player.id);
-          const Toggle = selected ? MinusIcon : PlusIcon;
           const initials = player.name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
           return (
             <button type="button" className="trade-player" key={player.id} aria-pressed={selected}
@@ -158,7 +162,7 @@ function PlayerList({ title, team, chosen, setChosen, incoming }: {
                 <strong>{player.name}</strong>
                 <small>{[player.role, player.franchise].filter(Boolean).join(' · ')}</small>
               </span>
-              <Toggle aria-hidden="true" />
+              <Direction aria-hidden="true" strokeWidth={2} />
             </button>
           );
         })}
@@ -249,12 +253,12 @@ function Propose({ me, teams, limits, socket }: Pick<Props, 'teams' | 'limits' |
             Send offer <ArrowUpRightIcon aria-hidden="true" />
           </button>
         </div>}
-      </> : <p className="trade-hint">Choose a team to compare squads and build an offer.</p>}
+      </> : <p className="trade-hint">Select a team to compare squads and propose a player trade.</p>}
     </form>
   );
 }
 
-function AcceptSwap({ partner, give, receive, voting, onAccept }: {
+function AcceptTrade({ partner, give, receive, voting, onAccept }: {
   partner: string;
   give: string;
   receive: string;
@@ -266,12 +270,12 @@ function AcceptSwap({ partner, give, receive, voting, onAccept }: {
   return (
     <>
       <button type="button" className="trade-primary" onClick={() => dialog.current?.showModal()}>
-        Accept swap
+        Accept trade
       </button>
       <dialog className="trade-confirm" ref={dialog} aria-labelledby={titleId}
         onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
         <div>
-          <h3 id={titleId}>Swap with <em>{partner}</em>?</h3>
+          <h3 id={titleId}>Trade with <em>{partner}</em>?</h3>
           <div className="trade-confirm-side">
             <ArrowUpRightIcon aria-hidden="true" />
             <div><small>You give</small><strong>{give}</strong></div>
@@ -280,13 +284,13 @@ function AcceptSwap({ partner, give, receive, voting, onAccept }: {
             <ArrowDownLeftIcon aria-hidden="true" />
             <div><small>You receive</small><strong>{receive}</strong></div>
           </div>
-          <p>{voting ? 'Accepting sends this offer to the other teams for a vote.' : 'The players will swap teams immediately.'}</p>
+          <p>{voting ? 'Accepting sends this offer to the other teams for a vote.' : 'The trade takes effect immediately.'}</p>
           <div className="trade-actions">
             <button type="button" onClick={() => dialog.current?.close()}>Cancel</button>
             <button type="button" className="trade-primary" onClick={() => {
               dialog.current?.close();
               onAccept();
-            }}>{voting ? 'Accept & start vote' : 'Confirm swap'}</button>
+            }}>{voting ? 'Accept & start vote' : 'Confirm trade'}</button>
           </div>
         </div>
       </dialog>
@@ -299,6 +303,7 @@ export default function TradingWindow({ socket, teams, host, limits, hasFixtures
   const me = teams.find(t => t.id === myTeamId);
   if (!trades) return <p role="status">Loading trading window…</p>;
   const { window: period, eligible, required, offers } = trades;
+  const published = period.intervals ?? [];
   const pending = offers.filter(o => o.status === 'PENDING');
   const history = offers.filter(o => o.status !== 'PENDING');
   const players = new Map(teams.flatMap(t => t.players.map(p => [p.id, p.name] as const)));
@@ -334,12 +339,12 @@ export default function TradingWindow({ socket, teams, host, limits, hasFixtures
             host || incoming || outgoing ? <span>Awaiting votes</span>
               : offer.myVote != null ? <span>You voted to {offer.myVote ? 'approve' : 'reject'}</span>
               : <>
-                <button onClick={() => decide('REJECT')}>Reject</button>
-                <button className="trade-primary" onClick={() => decide('APPROVE')}>Approve</button>
+                <button className="vote-approve" onClick={() => decide('APPROVE')}><CheckIcon aria-hidden="true" />Approve</button>
+                <button className="vote-reject" onClick={() => decide('REJECT')}><XMarkIcon aria-hidden="true" />Reject</button>
               </>
           ) : incoming ? <>
             <button onClick={() => decide('DECLINE')}>Decline</button>
-            <AcceptSwap partner={teamName(offer.senderId) ?? 'the other team'} give={get} receive={give}
+            <AcceptTrade partner={teamName(offer.senderId) ?? 'the other team'} give={get} receive={give}
               voting={eligible > 0} onAccept={() => decide('ACCEPT')} />
           </> : <button onClick={() => decide('WITHDRAW')}>Withdraw</button>}
         </div>
@@ -361,10 +366,15 @@ export default function TradingWindow({ socket, teams, host, limits, hasFixtures
       </div>
       <div className="trade-content">
         {(period.closesAt || pending.length > 0) && (
-          <p className="trade-rules">Both owners must agree before closing. Purses and auction prices stay unchanged.{' '}
-            {eligible > 0
-              ? `${required} of the other ${eligible} teams must approve. Missing votes count as approvals after six hours, even if the window closes earlier.`
-              : 'The swap takes effect when both teams agree.'}
+          <p className="trade-rules">
+            {eligible === 0 ? 'The trade takes effect once both owners agree.' : (
+              <>
+                Once both owners agree, {eligible === 1
+                  ? 'the remaining team'
+                  : <>at least <strong>{required} of the other {eligible} teams</strong></>} must approve the trade.{' '}
+                Missing votes count as approvals after six hours, even if the window closes earlier.
+              </>
+            )}
           </p>
         )}
         {host && hasFixtures && (
@@ -372,9 +382,8 @@ export default function TradingWindow({ socket, teams, host, limits, hasFixtures
             <ClockIcon aria-hidden="true" />Set match weeks
           </Link>
         )}
-        {host && period.phase === 'AWAITING_SETUP' && <TradeSetup socket={socket} />}
-        {host && period.intervals?.length === 1 && (
-          <TradeSetup socket={socket} firstClose={period.intervals[0].closesAt} />
+        {host && (period.phase === 'AWAITING_SETUP' || published.length > 0) && (
+          <TradeSetup key={published.length} socket={socket} published={published} />
         )}
         {host && period.phase === 'CONFIRM_FINISH' && (
           <button className="trade-primary" onClick={() => {
@@ -397,7 +406,6 @@ export default function TradingWindow({ socket, teams, host, limits, hasFixtures
           <Propose key={JSON.stringify(teams.map(t => t.players.map(p => p.id)))}
             me={me} teams={teams} limits={limits} socket={socket} />
         )}
-        {!pending.length && period.phase !== 'AWAITING_SETUP' && <p className="trade-hint">No pending offers.</p>}
       </div>
       <section className="booster-history trade-history" aria-labelledby="trade-history-title">
         <h3 id="trade-history-title"><ClockIcon aria-hidden="true" />Trade history</h3>

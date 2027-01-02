@@ -171,6 +171,9 @@
   color: #271705;
 }
 .trade-content button.trade-primary:disabled { opacity: .46; }
+.trade-actions .vote-approve { color: #8df5d0; background: #0d3736; border-color: #338575; }
+.trade-actions .vote-reject { color: #ffb5ab; background: #382232; border-color: #975062; }
+.trade-actions :is(.vote-approve, .vote-reject) svg { width: 17px; height: 17px; }
 .trade-actions button:hover, .trade-setup button:hover, .trade-primary:enabled:hover { filter: brightness(1.1); }
 .trade-partner { display: grid; position: relative; min-width: 0; }
 .trade-partner.selected {

@@ -118,7 +118,7 @@
 .booster-menu button:enabled:is(:hover, :focus-visible) { background: #203c63; }
 .booster-menu button[aria-pressed=true] { color: var(--accent-strong); background: #ffb44812; }
 .booster-menu button:disabled { color: #92a5c0; }
-.booster-controls { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; padding: var(--pad); }
+.booster-controls { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; margin-top: 14px; }
 .booster-roles .booster-menu, .booster-controls .booster-menu {
   position: static;
   margin-top: 8px;
@@ -126,26 +126,98 @@
   box-shadow: none;
   scrollbar-color: #496489 #0d1c36;
 }
+.booster-roles .booster-menu button > span { flex: 1; min-width: 0; }
+.pick-player { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(44%); align-items: center; gap: 10px; }
+.pick-opponents { text-align: right; font-size: .84rem; color: var(--accent-strong); font-variant-numeric: tabular-nums; }
+.booster-menu button:disabled .pick-opponents { color: inherit; }
 .booster-controls .booster-menu button { padding: 4px; position: relative; }
 .booster-controls .booster-menu button > span { flex: 1; min-width: 0; }
 .booster-controls .booster-menu button > svg { position: absolute; right: 8px; top: 8px; }
-.booster-controls .booster-menu button:is(:hover, :focus-visible) .fixture-row { border-color: #88b7f8; }
+.booster-group > .booster-save { margin-top: 16px; justify-content: flex-end; }
+.booster-group .booster-warning { margin-top: 6px; }
+.booster-roles .booster-choice:disabled .booster-chevron { display: none; }
+.booster-controls .booster-menu button:disabled { cursor: default; }
+.booster-controls .booster-menu button:disabled .fixture-row { opacity: .62; }
+.booster-controls .booster-menu button:disabled small { color: #e9bc8a; }
+.booster-controls .booster-menu button:enabled:is(:hover, :focus-visible) .fixture-row { border-color: #88b7f8; }
 .booster-controls .booster-menu button[aria-pressed=true] .fixture-row {
   border-color: var(--accent-strong);
   background: linear-gradient(110deg,#302a30,#162442);
 }
+.booster-review {
+  background: #0d1c35;
+  border: 1px solid #38547b;
+  border-radius: 14px;
+}
+.booster-review:has(input:checked) { border-color: var(--accent-strong); }
 .booster-controls .booster-confirm {
   display: flex;
   align-items: center;
-  background: #ffb4480e;
-  border: 1px solid #ffbf6945;
-  border-radius: 10px;
-  padding: 12px;
-  color: #ffdcab;
-  line-height: 1.5;
+  gap: 14px;
+  padding: 16px;
+  cursor: pointer;
+  border-radius: 14px 14px 0 0;
+  background: linear-gradient(110deg, #1a3153, #10203b);
+  line-height: 1.45;
+}
+.booster-confirm:has(input:checked) { background: linear-gradient(110deg, #302a30, #162442); }
+.booster-confirm strong { display: block; color: var(--text-main); font-size: 1rem; }
+.booster-confirm small { display: block; margin-top: 3px; color: #bed0e9; font-size: .86rem; }
+.booster-check { display: grid; flex: none; place-items: center; }
+.booster-check input, .booster-check svg { grid-area: 1 / 1; }
+.booster-check input {
+  appearance: none;
+  width: 23px;
+  height: 23px;
+  padding: 0;
+  margin: 0;
+  border: 1.5px solid #8cadd7;
+  border-radius: 6px;
+  background: #091830;
   cursor: pointer;
 }
-.booster-confirm input { width: 18px; height: 18px; accent-color: var(--accent-strong); flex: none; }
+.booster-check input:checked { background: var(--accent-strong); border-color: var(--accent-strong); }
+.booster-check svg { width: 17px; height: 17px; stroke-width: 3; color: #101d33; pointer-events: none; visibility: hidden; }
+.booster-check input:checked + svg { visibility: visible; }
+.booster-example { border-top: 1px solid #30486a; padding: 0 16px; }
+.booster-example summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--accent-strong);
+  font-weight: 600;
+  font-size: .89rem;
+}
+.booster-example summary::-webkit-details-marker { display: none; }
+.booster-review :is(input, summary):focus-visible { outline: 2px solid #92c5ff; outline-offset: 3px; }
+.booster-example summary svg { width: 17px; height: 17px; }
+.booster-example[open] summary svg { transform: rotate(180deg); }
+.booster-example table {
+  width: 100%;
+  max-width: 520px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 10px 0 16px;
+  color: var(--text-main);
+  font-size: .88rem;
+  font-variant-numeric: tabular-nums;
+}
+.booster-example :is(th, td) { padding: 8px 3px; text-align: center; overflow-wrap: anywhere; }
+.booster-example th { font-weight: 550; color: #bed0e9; }
+.booster-example th:first-child { text-align: left; }
+.booster-example tbody tr { border-top: 1px solid #30486a; }
+.booster-example td:last-child { color: var(--accent-strong); font-weight: 750; }
+@media (forced-colors: active) {
+  .booster-check input { appearance: auto; }
+  .booster-check svg { display: none; }
+}
+@media (min-width: 681px) {
+  .booster-controls .booster-save button:only-child { margin-left: auto; }
+}
 .booster-save p { font-size: .84rem; overflow-wrap: anywhere; }
 .booster-save span { display: block; color: #88e4c4; }
 .booster-save svg { width: 17px; vertical-align: middle; margin-right: 5px; }

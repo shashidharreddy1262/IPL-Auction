@@ -6,6 +6,13 @@ export function shift(date: string, days: number) {
   return Number.isFinite(value) ? new Date(value + days * 86400000).toISOString().slice(0, 10) : '';
 }
 
+// Default Monday weeks have no saved rows. Number them using the whole schedule, before filtering.
+export function displayWeeks(matches: Fixture[], saved?: MatchWeek[]): MatchWeek[] {
+  if (saved?.length) return saved;
+  return [...new Set(matches.map(match => match.weekStart))].sort()
+    .map(start => ({ start, end: shift(start, 6), playoffs: false }));
+}
+
 // The schedule API supplies IST offsets. Group by the date in India, even in a different browser timezone.
 export function matchDay(match: Fixture) {
   return new Date(Date.parse(match.startsAt) + 19800000).toISOString().slice(0, 10);

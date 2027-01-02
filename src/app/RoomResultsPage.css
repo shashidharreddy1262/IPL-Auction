@@ -49,6 +49,12 @@ body:has(.results-main) { background-color: #020308; background-repeat: no-repea
   padding: 4px 8px;
   border-radius: 6px;
 }
+.results-heading > div > .management-code {
+  color: var(--accent);
+  border-color: #ff9f1c52;
+  background: #ff9f1c14;
+  user-select: all;
+}
 .results-nav {
   display: grid;
   grid-auto-flow: column;

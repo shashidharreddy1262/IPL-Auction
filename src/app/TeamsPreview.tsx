@@ -43,7 +43,7 @@ export default function TeamsPreview() {
         <section className="desk-teams">
           <div className="desk-section-title">
             <h2><UserGroupIcon aria-hidden="true" />Teams</h2>
-            {squadSize > 0 ? <span>{squadSize * teams.length} players bought</span> : (
+            {squadSize === 0 && (
               <span className="desk-registration" aria-live="polite">{teams.length}/{teams.length} teams registered</span>
             )}
           </div>

@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { CalendarDaysIcon, PencilSquareIcon, PlusIcon, UserGroupIcon } from '@heroicons/react/24/outline';
+import { CalendarDaysIcon, ClockIcon, PencilSquareIcon, PlusIcon, UserGroupIcon } from '@heroicons/react/24/outline';
 import FixtureDetails from './FixtureDetails';
 import FixtureEditor from './FixtureEditor';
 import BoosterPicker from './BoosterPicker';
 import { useSearchParams } from 'react-router-dom';
 import MatchWeekEditor from './MatchWeekEditor';
 import { weekTitle, type MatchWeek } from './boosterCards';
-import { matchDay } from './matchWeeks';
+import PickDeadlineEditor from './PickDeadlineEditor';
+import { displayWeeks, matchDay } from './matchWeeks';
 import type { League } from './leagues';
 import { wplTeamLogos } from '../data/teamLogos';
 import { IPL_SEASON, fixtureTeamLabel, useFixtures, type Fixture } from './useFixtures';
@@ -50,9 +51,9 @@ export default function FixturePanel({ roomId, league, sessionKey }: { roomId: s
   const editWeeks = !!sessionKey && params.get('weeks') === 'edit';
   const closeWeeks = () => setParams({ view: 'schedule' }, { replace: true });
   const season = result?.season ?? IPL_SEASON;
-  const [editing, setEditing] = useState<Fixture | 'new'>();
+  const [editing, setEditing] = useState<Fixture | 'new' | 'deadlines'>();
   const [notice, setNotice] = useState('');
-  const openEditor = (match: Fixture | 'new') => { setNotice(''); setEditing(match); };
+  const openEditor = (match: Fixture | 'new' | 'deadlines') => { setNotice(''); setEditing(match); };
   const [team, setTeam] = useState('');
   const matches = result?.matches ?? [];
   const teams = [...new Set(matches.flatMap(m => [m.teamOne, m.teamTwo]))]
@@ -87,6 +88,11 @@ export default function FixturePanel({ roomId, league, sessionKey }: { roomId: s
             setNotice('Match weeks saved for this room');
             setTeam('');
             closeWeeks();
+          }} /> : editing === 'deadlines' ? <PickDeadlineEditor saved={result.deadlines}
+          cancel={() => setEditing(undefined)} onSave={async values => {
+            await result.save(values, sessionKey);
+            setEditing(undefined);
+            setNotice('Pick deadlines saved for this room');
           }} /> : editing ? <FixtureEditor league={league} key={editing === 'new' ? 'new' : editing.matchNumber}
           match={editing === 'new' ? undefined : editing} season={season}
           cancel={() => setEditing(undefined)}
@@ -102,6 +108,9 @@ export default function FixturePanel({ roomId, league, sessionKey }: { roomId: s
               onClick={() => setParams({ view: 'schedule', weeks: 'edit' }, { replace: true })}>
               <CalendarDaysIcon aria-hidden="true" />Set match weeks
             </button>}
+            <button type="button" onClick={() => openEditor('deadlines')}>
+              <ClockIcon aria-hidden="true" />Pick deadlines
+            </button>
             <button type="button" className="fixture-primary" onClick={() => openEditor('new')}>
               <PlusIcon aria-hidden="true" />Add match
             </button>
@@ -117,7 +126,7 @@ export default function FixturePanel({ roomId, league, sessionKey }: { roomId: s
               {restDay && <p><span>6 Feb</span>Rest day</p>}
               {dummy && <p><span>Test data</span>Includes sample fixtures from 2026.</p>}
             </div>
-            <FixtureList league={league} key={team} periods={result.weeks} matches={visible} now={result.now} onEdit={sessionKey && !editing && !editWeeks ? openEditor : undefined} />
+            <FixtureList league={league} key={team} periods={displayWeeks(matches, result.weeks)} matches={visible} now={result.now} onEdit={sessionKey && !editing && !editWeeks ? openEditor : undefined} />
           </>
         )}
     </section>

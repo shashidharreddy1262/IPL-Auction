@@ -23,9 +23,10 @@ export default function BoosterDeck({ weeks, matches, week, currentWeek, selecte
   const locked = reserved && matches[reserved] != null;
   const legacy = specials.some(({ card }) => weeks[card] && matches[card] == null);
   return (
-    <div className="booster-group">
+    <>
       <h3>Season boosters <small>Once each per season</small></h3>
-      <p>{!locked && unavailable ? unavailable : 'Choose one card and one match. Only that match earns double points. One season booster per week.'}</p>
+      <p>Use each booster once per season to double eligible players' fantasy points in a match. Save them for the right moment!</p>
+      {!locked && unavailable && <p className="booster-warning">{unavailable}</p>}
       {legacy && <p className="booster-warning">Earlier weekly cards need a match. Choose an upcoming fixture to activate each one.</p>}
       <div className="booster-cards">
         {specials.map(({ card, Icon, effect }) => {
@@ -49,6 +50,6 @@ export default function BoosterDeck({ weeks, matches, week, currentWeek, selecte
           );
         })}
       </div>
-    </div>
+    </>
   );
 }

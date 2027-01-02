@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowLeftIcon, ArrowRightIcon, ArrowsRightLeftIcon, IdentificationIcon,
-  StarIcon, TrophyIcon, UsersIcon,
+  AdjustmentsHorizontalIcon, ArrowLeftIcon, ArrowRightIcon, ArrowsRightLeftIcon, CalendarDaysIcon, IdentificationIcon,
+  StarIcon, TrophyIcon, UsersIcon, WrenchScrewdriverIcon,
 } from '@heroicons/react/24/outline';
 import AuctionHeader, { MyRooms } from './AuctionHeader';
 import { useGoogleSession } from './googleSession';
+import { IPL_SEASON } from './useFixtures';
 import type { ResultsPage } from './roomAccess';
 import Leaderboard from './Leaderboard';
 import './RoomResultsPage.css';
@@ -31,12 +32,29 @@ export default function ResultsEntryPage({ page }: { page: ResultsPage }) {
   }
 
   const heading = management ? 'Team management' : 'Leaderboard';
+  const roomId = code.trim().toLowerCase();
+  const membership = management && profile?.sessionKey
+    ? profile.rooms.find(room => room.roomCode.toLowerCase() === roomId)
+    : undefined;
+  const host = membership?.role === 'AUCTIONEER';
+  const league = membership?.league ?? (state?.league === 'WPL' ? 'WPL' : 'IPL');
+  const scheduleTitle = `${league} ${IPL_SEASON} schedule`;
   const features = management ? [
-    { Icon: StarIcon, title: 'Booster cards', text: 'Choose Captain Duo every week and plan your three single-use cards.' },
-    { Icon: ArrowsRightLeftIcon, title: 'Trading window', text: 'Send offers, review swaps and vote on other teams’ trades.' },
+    host
+      ? { Icon: WrenchScrewdriverIcon, title: 'Manage players', text: 'Replace injured players in a squad, even if the replacement is new to the auction pool.' }
+      : { Icon: StarIcon, title: 'Weekly picks', text: 'Choose your captain and vice-captain each week. Use special cards once per season to boost your points.' },
+    {
+      Icon: ArrowsRightLeftIcon, title: 'Trading window',
+      text: host ? 'Set the opening and closing dates for each trading window.' : 'Trade players with other teams, respond to trade offers, and vote on proposed trades.',
+    },
+    {
+      Icon: CalendarDaysIcon, title: scheduleTitle,
+      text: host ? 'Set match weeks, add matches and update fixtures.' : `Stay up to date with the ${scheduleTitle}, including match dates, timings, and venues.`,
+    },
   ] : [
     { Icon: TrophyIcon, title: 'Season standings', text: 'Compare every team’s points and see who leads your room.' },
     { Icon: UsersIcon, title: 'Squads & bids', text: 'Review purchases, remaining purses and players you missed.' },
+    { Icon: AdjustmentsHorizontalIcon, title: 'Fantasy rules', text: 'See how your room awards points for runs, wickets, catches and more.' },
   ];
 
   return (
@@ -47,13 +65,15 @@ export default function ResultsEntryPage({ page }: { page: ResultsPage }) {
           <section className="entry-intro">
             <span>Fantasy auction</span>
             <h1>{heading}</h1>
-            <p>{management
-              ? 'Use your room ID and the Google account you used in the auction to manage your team.'
-              : 'Enter the room ID shared by your auctioneer. Anyone with the ID can view the standings.'}</p>
+            <p>
+              Enter the same room ID you used to join the auction.{' '}
+              {!management ? 'Anyone with the ID can view the standings.'
+                : host ? 'You’re signed in as this room’s auctioneer.'
+                : 'Use the same Google account to manage your team.'}
+            </p>
             <form onSubmit={event => {
               event.preventDefault();
-              const id = code.trim().toLowerCase();
-              if (/^[a-z0-9_-]+$/.test(id)) navigate('/' + page + '/' + id);
+              if (/^[a-z0-9_-]+$/.test(roomId)) navigate('/' + page + '/' + roomId);
             }}>
               <label htmlFor="results-room">Room ID</label>
               <div className="results-code">
@@ -67,11 +87,6 @@ export default function ResultsEntryPage({ page }: { page: ResultsPage }) {
                 </button>
               </div>
             </form>
-            {!management && (
-              <Link className="results-demo-link" to="?preview=1" state={state}>
-                <TrophyIcon aria-hidden="true" /> View sample standings <ArrowRightIcon aria-hidden="true" />
-              </Link>
-            )}
           </section>
           <aside aria-label={'Inside ' + heading}>
             {features.map(({ Icon, title, text }) => (

@@ -95,8 +95,8 @@ export default function SquadWorkspace({ roomId, league, ended, view, management
     { id: 'squad', title: host ? 'Squads' : 'My squad', detail: 'Players & auction bids', Icon: UsersIcon },
     {
       id: 'picks',
-      title: host ? 'Manage players' : 'Booster cards',
-      detail: host ? 'Squad replacements' : 'Weekly & single-use cards',
+      title: host ? 'Manage players' : 'Weekly picks',
+      detail: host ? 'Squad replacements' : 'Captain & vice-captain',
       Icon: host ? WrenchScrewdriverIcon : StarIcon,
     },
     { id: 'trades', title: 'Trading window', detail: 'Offers, votes & history', Icon: ArrowsRightLeftIcon },
